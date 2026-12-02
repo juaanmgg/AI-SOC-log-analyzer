@@ -1,0 +1,46 @@
+"""Ventana deslizante de líneas y disparo periódico del análisis."""
+
+import time
+from collections import deque
+from collections.abc import Callable, Iterable
+
+
+class WindowMonitor:
+    """Mantiene las líneas de los últimos ``window_seconds`` y las analiza cada ``interval``.
+
+    ``tick()`` debe llamarse también cuando no llegan líneas (el ``LogTailer`` lo hace
+    al quedar inactivo): si no, un ataque que llega de golpe y va seguido de silencio
+    no se analizaría nunca.
+    """
+
+    def __init__(
+        self,
+        cycle: Callable[[Iterable[str]], object],
+        window_seconds: float,
+        interval: float = 10.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if window_seconds <= 0 or interval <= 0:
+            raise ValueError("window_seconds e interval deben ser positivos")
+        self._cycle = cycle
+        self.window_seconds = window_seconds
+        self.interval = interval
+        self._clock = clock
+        self._recent: deque[tuple[float, str]] = deque()
+        self._last_check = clock()
+
+    def add_line(self, line: str) -> None:
+        """Añade una línea a la ventana y comprueba si toca analizar."""
+        self._recent.append((self._clock(), line))
+        self.tick()
+
+    def tick(self) -> None:
+        """Descarta líneas fuera de la ventana y lanza el análisis si toca."""
+        now = self._clock()
+        while self._recent and now - self._recent[0][0] > self.window_seconds:
+            self._recent.popleft()
+        if now - self._last_check < self.interval:
+            return
+        self._last_check = now
+        if self._recent:
+            self._cycle([line for _, line in self._recent])
