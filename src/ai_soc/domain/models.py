@@ -15,6 +15,15 @@ class SeverityEnum(str, Enum):
     ALTA = "Alta"
     CRITICA = "Crítica"
 
+    @property
+    def rank(self) -> int:
+        """Posición en el orden de gravedad (Baja=0 … Crítica=3).
+
+        Usar esta propiedad para comparar: al heredar de ``str``, ``<`` compara el
+        texto alfabéticamente ("Alta" < "Baja").
+        """
+        return list(type(self)).index(self)
+
 
 class ThreatItem(BaseModel):
     """Amenaza detectada y validada."""

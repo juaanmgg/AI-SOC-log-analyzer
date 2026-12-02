@@ -123,6 +123,8 @@ Argumentos:
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
 - `--db`: ruta de la base de datos SQLite (por defecto: `threat_intel.db`).
 - `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`.
+- `--min-severity`: severidad mínima para bloquear: `Baja`, `Media`, `Alta` o `Crítica`
+  (por defecto: `Media`). Las amenazas por debajo se registran como ignoradas.
 - `--auto-block`: permite aplicar bloqueos reales; está desactivado por defecto.
 - `--dry-run`: muestra las acciones sin ejecutarlas.
 - `--json-logs`: emite los registros en formato JSON estructurado.

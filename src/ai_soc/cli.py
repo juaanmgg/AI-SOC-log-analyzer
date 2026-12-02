@@ -15,6 +15,7 @@ from ai_soc.adapters.firewall import NetshAdapter, UfwAdapter
 from ai_soc.adapters.geo import HTTPXGeoIPAdapter
 from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.common.logging import setup_logging
+from ai_soc.domain.models import SeverityEnum
 from ai_soc.services.analyzer import SOCAnalyzer
 from ai_soc.services.candidates import CandidateSelector
 from ai_soc.services.collector import collect_suspicious_logs
@@ -56,6 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=_positive_integer,
         default=None,
         help="segundos antes de reenviar una IP ya analizada (por defecto: --window-seconds)",
+    )
+    parser.add_argument(
+        "--min-severity",
+        choices=[severity.value for severity in SeverityEnum],
+        default=SeverityEnum.MEDIA.value,
+        help="severidad mínima para bloquear (por defecto: Media)",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--auto-block", action="store_true")
@@ -137,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         args.ban_time,
         auto_block=args.auto_block,
         dry_run=args.dry_run,
+        min_severity=SeverityEnum(args.min_severity),
     )
     selector = CandidateSelector(database, args.threshold, resolve_cooldown(args))
     rollback = RollbackWorker(database, firewall)

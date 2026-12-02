@@ -39,6 +39,8 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   analizador no se reenvían al LLM.
 - Opción `--db` para elegir la ruta de la base de datos SQLite. El ejemplo de Docker monta
   un directorio de datos para que persistan los archivos `-wal` y `-shm`.
+- Opción `--min-severity` (por defecto `Media`): las amenazas por debajo de ese umbral no
+  se bloquean.
 - `whitelist.example.txt`.
 
 ### Corregido
