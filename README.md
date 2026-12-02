@@ -115,6 +115,9 @@ Argumentos:
 - `--log`: ruta del archivo de log que se monitoriza.
 - `--threshold`: número mínimo de eventos por IP antes de consultar el LLM (por defecto: `3`).
 - `--window-seconds`: ventana temporal en la que se cuentan los eventos (por defecto: `60`).
+- `--cooldown-seconds`: tiempo durante el que una IP ya enviada al analizador no se
+  vuelve a enviar, útil en modo simulado o `--dry-run` (por defecto: igual a `--window-seconds`).
+  Las IPs con un bloqueo vigente en la base de datos tampoco se reenvían.
 - `--ban-time`: duración del bloqueo en horas (por defecto: `24`).
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
 - `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`.
