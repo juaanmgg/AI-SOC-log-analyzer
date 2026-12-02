@@ -121,3 +121,23 @@ def test_cli_db_option_defaults_and_is_passed_to_database_manager(tmp_path) -> N
         cli.main(["--log", "auth.log", "--groq-key", "k", "--db", db_path])
 
     database_class.assert_called_once_with(db_path)
+
+
+def test_graceful_shutdown_is_not_swallowed_by_llm_fallback() -> None:
+    """Un SIGTERM durante la llamada al LLM no debe tratarse como fallo del LLM."""
+    from ai_soc.services.analyzer import SOCAnalyzer
+    from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
+    from ai_soc.services.sanitizer import LogSanitizer
+
+    detector = MagicMock()
+    detector.analyze.side_effect = cli.GracefulShutdown
+    fallback = MagicMock(spec=HeuristicFallbackAnalyzer)
+    analyzer = SOCAnalyzer(
+        detector, fallback, LogSanitizer(), MagicMock(), MagicMock(), MagicMock(), set(), 1
+    )
+
+    with pytest.raises(cli.GracefulShutdown):
+        analyzer.process({"203.0.113.5": ["Failed password from 203.0.113.5"]})
+
+    fallback.analyze.assert_not_called()
+    assert not issubclass(cli.GracefulShutdown, Exception)

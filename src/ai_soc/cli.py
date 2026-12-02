@@ -27,8 +27,13 @@ from ai_soc.services.whitelist import Whitelist
 LOGGER = logging.getLogger(__name__)
 
 
-class GracefulShutdown(Exception):
-    """Señal interna para salir del bucle principal con código cero."""
+class GracefulShutdown(BaseException):
+    """Señal interna para salir del bucle principal con código cero.
+
+    Hereda de ``BaseException``, como ``KeyboardInterrupt``, para que los
+    ``except Exception`` de los servicios (p. ej. el fallback del LLM) no la
+    traguen si SIGTERM llega mientras se procesa un ciclo.
+    """
 
 
 def _positive_integer(value: str) -> int:

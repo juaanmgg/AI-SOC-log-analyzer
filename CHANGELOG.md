@@ -63,5 +63,7 @@ docker run ... -v "$(pwd)/data:/app/data" ai-soc ... --db /app/data/threat_intel
 - Un ataque que llegaba de golpe y seguido de silencio no se analizaba nunca: el análisis
   periódico solo se disparaba al llegar una línea nueva. Ahora también se dispara en
   inactividad (detectado con la prueba E2E en VM).
+- Un SIGTERM recibido mientras se consultaba al LLM se trataba como fallo del LLM y el
+  proceso seguía en marcha: `GracefulShutdown` hereda ahora de `BaseException`.
 - `LogTailer` tolera bytes no UTF-8 y no pierde líneas tras una rotación ni un truncado.
 - La imagen Docker instala el paquete y arranca con `python -m ai_soc.cli`.
