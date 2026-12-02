@@ -113,6 +113,31 @@ def test_keyword_match_is_case_insensitive_and_word_bounded() -> None:
     assert list(collect_suspicious_logs(lines)) == ["203.0.113.20"]
 
 
+def test_200_response_with_404_byte_body_is_not_collected() -> None:
+    ok_404_bytes = (
+        '203.0.113.80 - - [02/Dec/2026:10:00:00 +0000] "GET /robots.txt HTTP/1.1" 200 404 '
+        '"-" "Mozilla/5.0"'
+    )
+    ok_403_bytes = (
+        '203.0.113.81 - - [02/Dec/2026:10:00:01 +0000] "GET /a HTTP/1.1" 200 403 "-" "curl/8.4.0"'
+    )
+
+    assert collect_suspicious_logs([ok_404_bytes, ok_403_bytes]) == {}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '203.0.113.82 - - [02/Dec/2026:10:00:00 +0000] "GET /x HTTP/1.1" 404 0 "-" "-"',
+        '203.0.113.82 - - [02/Dec/2026:10:00:00 +0000] "GET /x HTTP/2.0" 403 - "-" "-"',
+        "proxy: upstream returned 404 Not Found for client 203.0.113.82",
+        "proxy: 403 FORBIDDEN for client 203.0.113.82",
+    ],
+)
+def test_403_404_status_and_text_are_collected(line: str) -> None:
+    assert collect_suspicious_logs([line]) == {"203.0.113.82": [line]}
+
+
 def test_heuristic_web_signature_fires_on_combined_access_logs() -> None:
     grouped = collect_suspicious_logs(APACHE_COMBINED)
 

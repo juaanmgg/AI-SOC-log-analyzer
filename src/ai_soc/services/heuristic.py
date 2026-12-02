@@ -5,15 +5,14 @@ import re
 from collections.abc import Mapping, Sequence
 
 from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from ai_soc.services.collector import WEB_ERROR_PATTERN
 
 
 class HeuristicFallbackAnalyzer:
     """Clasifica firmas de ataque sin depender de un proveedor externo."""
 
     _ssh_signature = re.compile(r"(failed password|invalid user)", re.IGNORECASE)
-    # Texto de error ("404 Not Found") o código de estado tras la petición en un
-    # access log combined/common: ``"GET /x HTTP/1.1" 404 196``.
-    _web_signature = re.compile(r'(403 forbidden|404 not found|"\s(?:403|404)\s)', re.IGNORECASE)
+    _web_signature = re.compile(f"({WEB_ERROR_PATTERN})", re.IGNORECASE)
 
     def __init__(self, ssh_threshold: int = 3) -> None:
         if ssh_threshold <= 0:

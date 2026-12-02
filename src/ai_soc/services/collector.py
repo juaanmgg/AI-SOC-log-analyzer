@@ -6,8 +6,13 @@ from collections.abc import Iterable
 
 from ai_soc.services.whitelist import normalize_ip
 
+# 403/404 solo cuentan como texto de error o como código de estado que sigue a la
+# petición en un access log (``"GET /x HTTP/1.1" 404 196``); así un 200 cuyo cuerpo
+# mide 404 bytes (``"GET / HTTP/1.1" 200 404``) no se recolecta.
+WEB_ERROR_PATTERN = r'403 forbidden|404 not found|"\s(?:403|404)\s'
+
 SUSPICIOUS_KEYWORDS = re.compile(
-    r"failed|invalid|error|unauthorized|denied|\b403\b|\b404\b", re.IGNORECASE
+    rf"failed|invalid|error|unauthorized|denied|{WEB_ERROR_PATTERN}", re.IGNORECASE
 )
 
 _LEADING_PUNCTUATION = "(<\"'"
