@@ -38,9 +38,14 @@ class UfwAdapter(FirewallAdapter):
     def block_ip(self, ip: str) -> bool:
         if not self._valid_ip(ip):
             return False
-        return self._run(["ufw", "deny", "from", ip, "to", "any"])
+        # ``prepend`` coloca la regla antes que cualquier ``allow`` existente (p. ej.
+        # ``allow 22/tcp``), que de otro modo la anularía. Funciona en IPv4 e IPv6,
+        # a diferencia de ``insert 1``, que falla con IPv6 si hay reglas IPv4 delante.
+        return self._run(["ufw", "prepend", "deny", "from", ip, "to", "any"])
 
     def unblock_ip(self, ip: str) -> bool:
         if not self._valid_ip(ip):
             return False
+        # ``ufw delete`` localiza la regla por su especificación, no por su posición,
+        # así que elimina la misma regla creada con ``prepend``.
         return self._run(["ufw", "delete", "deny", "from", ip, "to", "any"])

@@ -1,5 +1,6 @@
 """Persistencia SQLite de amenazas."""
 
+import ipaddress
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -64,6 +65,19 @@ class DatabaseManager:
                     "VALUES (?, ?, ?, ?, ?, ?, 1)",
                     (fecha.isoformat(), ip, pais, tipo, severidad, expiracion.isoformat()),
                 )
+
+    def ip_bloqueada_activa(self, ip: str) -> bool:
+        """Indica si la IP tiene un bloqueo activo y no expirado."""
+        try:
+            ip = str(ipaddress.ip_address(ip))
+        except ValueError:
+            return False
+        with self._connection() as conn:
+            fila = conn.execute(
+                "SELECT 1 FROM amenazas WHERE ip = ? AND activo = 1 AND expira_en > ? LIMIT 1",
+                (ip, self._ahora_utc().isoformat()),
+            ).fetchone()
+        return fila is not None
 
     def obtener_ips_expiradas(self) -> list[str]:
         ahora = self._ahora_utc().isoformat()

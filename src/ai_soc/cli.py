@@ -5,8 +5,8 @@ import logging
 import os
 import signal
 import time
-from collections import defaultdict, deque
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Iterable, Mapping
 from types import FrameType
 from typing import NoReturn, cast
 
@@ -16,10 +16,13 @@ from ai_soc.adapters.geo import HTTPXGeoIPAdapter
 from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.common.logging import setup_logging
 from ai_soc.services.analyzer import SOCAnalyzer
+from ai_soc.services.candidates import CandidateSelector
+from ai_soc.services.collector import collect_suspicious_logs
 from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
 from ai_soc.services.rollback import RollbackWorker
 from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.tailer import LogTailer
+from ai_soc.services.whitelist import Whitelist
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,18 +38,6 @@ def _positive_integer(value: str) -> int:
     return number
 
 
-def _collect_logs(lines: Iterable[str]) -> dict[str, list[str]]:
-    grouped: dict[str, list[str]] = defaultdict(list)
-    for line in lines:
-        if any(keyword in line.lower() for keyword in ("failed", "invalid", "error", "denied")):
-            parts = line.split()
-            for part in parts:
-                if part.count(".") == 3 and all(item.isdigit() for item in part.split(".")):
-                    grouped[part].append(line.strip())
-                    break
-    return grouped
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="SOC Log Analyzer modular")
     parser.add_argument("--log", required=True)
@@ -55,11 +46,36 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ban-time", type=_positive_integer, default=24)
     parser.add_argument("--threshold", type=_positive_integer, default=3)
     parser.add_argument("--window-seconds", type=_positive_integer, default=60)
+    parser.add_argument(
+        "--cooldown-seconds",
+        type=_positive_integer,
+        default=None,
+        help="segundos antes de reenviar una IP ya analizada (por defecto: --window-seconds)",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--auto-block", action="store_true")
     mode.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json-logs", action="store_true")
     return parser
+
+
+def resolve_cooldown(args: argparse.Namespace) -> int:
+    """Cooldown efectivo: el indicado o, por defecto, la ventana de análisis."""
+    return int(args.cooldown_seconds or args.window_seconds)
+
+
+def run_analysis_cycle(
+    lines: Iterable[str],
+    selector: CandidateSelector,
+    analyzer: SOCAnalyzer,
+) -> Mapping[str, list[str]] | None:
+    """Agrupa la ventana, filtra candidatas y las envía una sola vez al analizador."""
+    candidates = selector.select(collect_suspicious_logs(lines))
+    if not candidates:
+        return None
+    result = analyzer.process(candidates)
+    selector.mark_sent(candidates)
+    return result
 
 
 def _shutdown_handler(
@@ -103,10 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     firewall = NetshAdapter() if os.name == "nt" else UfwAdapter()
     geoip = HTTPXGeoIPAdapter()
     detector = GroqThreatDetector(args.groq_key)
-    whitelist = {"127.0.0.1", "localhost"}
-    if os.path.exists(args.whitelist):
-        with open(args.whitelist, encoding="utf-8") as file:
-            whitelist.update(line.strip() for line in file if line.strip())
+    whitelist = Whitelist.from_file(args.whitelist)
 
     analyzer = SOCAnalyzer(
         detector,
@@ -120,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
         auto_block=args.auto_block,
         dry_run=args.dry_run,
     )
+    selector = CandidateSelector(database, args.threshold, resolve_cooldown(args))
     rollback = RollbackWorker(database, firewall)
     tailer = LogTailer(args.log)
     recent: deque[tuple[float, str]] = deque()
@@ -134,10 +148,7 @@ def main(argv: list[str] | None = None) -> int:
             while recent and now - recent[0][0] > args.window_seconds:
                 recent.popleft()
             if now - last_analysis >= 10:
-                grouped = _collect_logs(item for _, item in recent)
-                grouped = {ip: logs for ip, logs in grouped.items() if len(logs) >= args.threshold}
-                if grouped:
-                    analyzer.process(grouped)
+                run_analysis_cycle((item for _, item in recent), selector, analyzer)
                 last_analysis = now
     except (GracefulShutdown, KeyboardInterrupt):
         LOGGER.info("SOC desconectado")

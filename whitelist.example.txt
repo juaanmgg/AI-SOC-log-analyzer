@@ -1,0 +1,17 @@
+# Whitelist de AI SOC Log Analyzer
+# Copia este archivo a whitelist.txt y ajústalo a tu red.
+# Una IP o rango CIDR por línea (IPv4 o IPv6). Las líneas vacías y lo que siga
+# a "#" se ignoran; las entradas inválidas generan un aviso en el log.
+# 127.0.0.0/8 y ::1 se incluyen siempre, aunque no aparezcan aquí.
+
+# Puerta de enlace / router
+192.168.1.1
+
+# Red de gestión interna
+10.0.0.0/8
+
+# IP pública de administración (ejemplo de documentación, sustitúyela)
+203.0.113.10   # VPN de la oficina
+
+# Prefijo IPv6 propio (ejemplo de documentación, sustitúyelo)
+2001:db8::/32

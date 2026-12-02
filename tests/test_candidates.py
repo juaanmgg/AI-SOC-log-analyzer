@@ -1,0 +1,126 @@
+"""Selección de IPs candidatas: sin reenviar bloqueos vigentes ni repetir en cooldown."""
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from ai_soc import cli
+from ai_soc.adapters.database import DatabaseManager
+from ai_soc.services.candidates import CandidateSelector
+
+ATTACK_LINES = [
+    "Failed password for root from 203.0.113.9 port 1 ssh2",
+    "Failed password for root from 203.0.113.9 port 2 ssh2",
+    "Failed password for root from 203.0.113.9 port 3 ssh2",
+]
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def database(tmp_path) -> DatabaseManager:
+    return DatabaseManager(str(tmp_path / "threats.db"))
+
+
+def test_ip_bloqueada_activa_only_for_active_unexpired_rows(database: DatabaseManager) -> None:
+    database.registrar_amenaza("203.0.113.1", "ES", "Scanner", "Media", 1)
+    database.registrar_amenaza("203.0.113.2", "ES", "Scanner", "Media", -1)
+    database.registrar_amenaza("203.0.113.3", "ES", "Scanner", "Media", 1)
+    with database._connection() as connection:
+        connection.execute("UPDATE amenazas SET activo = 0 WHERE ip = ?", ("203.0.113.3",))
+
+    assert database.ip_bloqueada_activa("203.0.113.1") is True
+    assert database.ip_bloqueada_activa("203.0.113.2") is False  # expirada
+    assert database.ip_bloqueada_activa("203.0.113.3") is False  # inactiva
+    assert database.ip_bloqueada_activa("203.0.113.4") is False  # desconocida
+
+
+def test_ip_bloqueada_activa_normalizes_ipv6(database: DatabaseManager) -> None:
+    database.registrar_amenaza("2001:db8::1", "ES", "Scanner", "Media", 1)
+
+    assert database.ip_bloqueada_activa("2001:0DB8:0::0001") is True
+
+
+def test_selector_applies_threshold(database: DatabaseManager) -> None:
+    selector = CandidateSelector(database, threshold=3, cooldown_seconds=60)
+
+    result = selector.select({"203.0.113.9": ATTACK_LINES, "198.51.100.1": ATTACK_LINES[:2]})
+
+    assert result == {"203.0.113.9": ATTACK_LINES}
+
+
+def test_selector_excludes_ips_with_active_block(database: DatabaseManager) -> None:
+    database.registrar_amenaza("203.0.113.9", "ES", "Fuerza Bruta", "Alta", 1)
+    selector = CandidateSelector(database, threshold=1, cooldown_seconds=60)
+
+    assert selector.select({"203.0.113.9": ATTACK_LINES}) == {}
+
+
+def test_selector_cooldown_suppresses_resend_until_it_expires(database: DatabaseManager) -> None:
+    clock = FakeClock()
+    selector = CandidateSelector(database, threshold=1, cooldown_seconds=60, clock=clock)
+    grouped = {"203.0.113.9": ATTACK_LINES}
+
+    assert selector.select(grouped) == grouped
+    selector.mark_sent(grouped)
+    clock.now += 59
+    assert selector.select(grouped) == {}
+    clock.now += 1
+    assert selector.select(grouped) == grouped
+
+
+def test_selector_rejects_invalid_configuration(database: DatabaseManager) -> None:
+    with pytest.raises(ValueError):
+        CandidateSelector(database, threshold=0, cooldown_seconds=60)
+    with pytest.raises(ValueError):
+        CandidateSelector(database, threshold=1, cooldown_seconds=-1)
+
+
+def test_cycle_does_not_resend_same_window_in_dry_run(database: DatabaseManager) -> None:
+    clock = FakeClock()
+    selector = CandidateSelector(database, threshold=3, cooldown_seconds=60, clock=clock)
+    analyzer = MagicMock()
+    analyzer.process.return_value = {"acciones_ejecutadas": ["Simulada: 203.0.113.9 - X"]}
+
+    first = cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
+    clock.now += 10
+    second = cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
+
+    analyzer.process.assert_called_once_with({"203.0.113.9": ATTACK_LINES})
+    assert first == {"acciones_ejecutadas": ["Simulada: 203.0.113.9 - X"]}
+    assert second is None
+
+
+def test_cycle_skips_ip_blocked_in_previous_cycle(database: DatabaseManager) -> None:
+    clock = FakeClock()
+    selector = CandidateSelector(database, threshold=3, cooldown_seconds=1, clock=clock)
+    analyzer = MagicMock()
+
+    def block(grouped: dict[str, list[str]]) -> dict[str, list[str]]:
+        for ip in grouped:
+            database.registrar_amenaza(ip, "ES", "Fuerza Bruta", "Alta", 1)
+        return {"acciones_ejecutadas": [f"Bloqueada: {ip}" for ip in grouped]}
+
+    analyzer.process.side_effect = block
+
+    cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
+    clock.now += 10  # cooldown vencido: solo el bloqueo vigente evita el reenvío
+    cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
+
+    analyzer.process.assert_called_once()
+    with database._connection() as connection:
+        rows = connection.execute("SELECT COUNT(*) FROM amenazas").fetchone()[0]
+    assert rows == 1
+
+
+def test_cli_cooldown_defaults_to_window_seconds() -> None:
+    args = cli.build_parser().parse_args(["--log", "auth.log", "--window-seconds", "90"])
+    assert cli.resolve_cooldown(args) == 90
+    args = cli.build_parser().parse_args(["--log", "auth.log", "--cooldown-seconds", "30"])
+    assert cli.resolve_cooldown(args) == 30

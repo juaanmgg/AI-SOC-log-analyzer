@@ -8,7 +8,7 @@
 
 ![Python Version](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)
-![Build](https://img.shields.io/badge/build-passing-brightgreen?style=for-the-badge)
+[![CI](https://github.com/juaanmgg/AI-SOC-log-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/juaanmgg/AI-SOC-log-analyzer/actions/workflows/ci.yml)
 ![Architecture](https://img.shields.io/badge/architecture-sequential%20pipeline-orange?style=for-the-badge)
 
 </div>
@@ -38,7 +38,8 @@ La separación entre recolección, análisis y ejecución mantiene el flujo fác
 
 ## Características
 
-- Monitorización de logs tipo syslog, SSH, Apache y Nginx.
+- Monitorización de logs tipo syslog, SSH, Apache y Nginx (incluidos 403/404 de los
+  access logs), con IPv4 e IPv6.
 - Clasificación estructurada mediante Groq y `openai/gpt-oss-20b`.
 - Bloqueo con `netsh` en Windows o `ufw` en Linux.
 - Whitelist para evitar bloqueos accidentales.
@@ -78,7 +79,9 @@ export GROQ_API_KEY="TU_API_KEY"
 # $env:GROQ_API_KEY = "TU_API_KEY"
 ```
 
-Añade las IP protegidas a `whitelist.txt`, una por línea.
+Añade las IP o rangos CIDR protegidos a `whitelist.txt`, uno por línea (por ejemplo
+`192.168.1.1` o `10.0.0.0/8`). Las líneas vacías y los comentarios con `#` se ignoran
+y las entradas inválidas generan un aviso. `127.0.0.0/8` y `::1` están siempre incluidos.
 
 ---
 
@@ -102,11 +105,20 @@ python -m ai_soc.cli --log /var/log/auth.log --auto-block
 
 `--dry-run` fuerza la simulación y evita tanto el firewall como las consultas de geolocalización.
 
+> **Nota sobre UFW:** los bloqueos se crean con `ufw prepend deny from <IP> to any`, de modo
+> que quedan por delante de reglas `allow` previas (por ejemplo `allow 22/tcp`), que de otro
+> modo tendrían prioridad y anularían el bloqueo. `prepend` funciona con IPv4 e IPv6 y
+> requiere UFW 0.36 o superior. El rollback usa `ufw delete deny from <IP> to any`, que
+> elimina esa misma regla.
+
 Argumentos:
 
 - `--log`: ruta del archivo de log que se monitoriza.
 - `--threshold`: número mínimo de eventos por IP antes de consultar el LLM (por defecto: `3`).
 - `--window-seconds`: ventana temporal en la que se cuentan los eventos (por defecto: `60`).
+- `--cooldown-seconds`: tiempo durante el que una IP ya enviada al analizador no se
+  vuelve a enviar, útil en modo simulado o `--dry-run` (por defecto: igual a `--window-seconds`).
+  Las IPs con un bloqueo vigente en la base de datos tampoco se reenvían.
 - `--ban-time`: duración del bloqueo en horas (por defecto: `24`).
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
 - `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`.
@@ -129,15 +141,29 @@ Construye la imagen:
 docker build -t ai-soc .
 ```
 
+La imagen instala el paquete (`pip install .`) y su punto de entrada es
+`python -m ai_soc.cli`, así que los argumentos de `docker run` se pasan directamente a la CLI.
+
+Prepara la whitelist y crea el archivo de base de datos **antes** de montarlo; si no
+existe, Docker crearía un directorio con ese nombre en su lugar:
+
+```bash
+cp whitelist.example.txt whitelist.txt   # edítalo con tus IPs y rangos
+touch threat_intel.db
+```
+
 Ejecuta el analizador pasando la clave sin incluirla en la imagen:
 
 ```bash
 docker run --cap-drop=ALL --cap-add=NET_ADMIN --network host \
   -e GROQ_API_KEY="TU_API_KEY" \
   -v /var/log/auth.log:/app/auth.log:ro \
+  -v "$(pwd)/whitelist.txt:/app/whitelist.txt:ro" \
   -v "$(pwd)/threat_intel.db:/app/threat_intel.db" \
   ai-soc --log /app/auth.log --whitelist /app/whitelist.txt
 ```
+
+Comprueba la imagen con `docker run --rm ai-soc --help`.
 
 ---
 
@@ -167,6 +193,8 @@ python -m ai_soc.cli --log /var/log/auth.log --json-logs --dry-run
 ## Controles de seguridad implementados
 
 - Las respuestas del LLM se validan antes de poder generar una acción.
+- Solo se actúa sobre IPs presentes en la evidencia recolectada: una IP propuesta
+  por el LLM o por el fallback que no aparezca en los logs se descarta y se registra.
 - Los logs se sanitizan, agregan y delimitan como evidencia no confiable antes de
   enviarse al LLM; las instrucciones encontradas en ellos se ignoran.
 - La inferencia usa `ThreatReport` estructurado y activa un fallback heurístico
