@@ -11,3 +11,12 @@ dist/
 .ruff_cache/
 __pycache__/
 *.pyc
+
+# Datos locales y secretos
+threat_intel.db*
+whitelist.txt
+.env
+
+# Entornos virtuales
+venv/
+.venv/
