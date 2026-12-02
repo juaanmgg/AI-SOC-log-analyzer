@@ -82,6 +82,8 @@ export GROQ_API_KEY="TU_API_KEY"
 Añade las IP o rangos CIDR protegidos a `whitelist.txt`, uno por línea (por ejemplo
 `192.168.1.1` o `10.0.0.0/8`). Las líneas vacías y los comentarios con `#` se ignoran
 y las entradas inválidas generan un aviso. `127.0.0.0/8` y `::1` están siempre incluidos.
+Las IPs de la whitelist se descartan antes de consultar al LLM, para no gastar cuota, y el
+analizador las vuelve a comprobar antes de actuar.
 
 ---
 

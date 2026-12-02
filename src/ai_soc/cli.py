@@ -146,7 +146,9 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         min_severity=SeverityEnum(args.min_severity),
     )
-    selector = CandidateSelector(database, args.threshold, resolve_cooldown(args))
+    selector = CandidateSelector(
+        database, args.threshold, resolve_cooldown(args), whitelist=whitelist
+    )
     rollback = RollbackWorker(database, firewall)
     tailer = LogTailer(args.log)
     recent: deque[tuple[float, str]] = deque()
