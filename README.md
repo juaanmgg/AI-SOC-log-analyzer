@@ -78,7 +78,9 @@ export GROQ_API_KEY="TU_API_KEY"
 # $env:GROQ_API_KEY = "TU_API_KEY"
 ```
 
-Añade las IP protegidas a `whitelist.txt`, una por línea.
+Añade las IP o rangos CIDR protegidos a `whitelist.txt`, uno por línea (por ejemplo
+`192.168.1.1` o `10.0.0.0/8`). Las líneas vacías y los comentarios con `#` se ignoran
+y las entradas inválidas generan un aviso. `127.0.0.0/8` y `::1` están siempre incluidos.
 
 ---
 
@@ -167,6 +169,8 @@ python -m ai_soc.cli --log /var/log/auth.log --json-logs --dry-run
 ## Controles de seguridad implementados
 
 - Las respuestas del LLM se validan antes de poder generar una acción.
+- Solo se actúa sobre IPs presentes en la evidencia recolectada: una IP propuesta
+  por el LLM o por el fallback que no aparezca en los logs se descarta y se registra.
 - Los logs se sanitizan, agregan y delimitan como evidencia no confiable antes de
   enviarse al LLM; las instrucciones encontradas en ellos se ignoran.
 - La inferencia usa `ThreatReport` estructurado y activa un fallback heurístico

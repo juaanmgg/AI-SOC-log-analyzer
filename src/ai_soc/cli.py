@@ -20,6 +20,7 @@ from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
 from ai_soc.services.rollback import RollbackWorker
 from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.tailer import LogTailer
+from ai_soc.services.whitelist import Whitelist
 
 LOGGER = logging.getLogger(__name__)
 
@@ -103,10 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     firewall = NetshAdapter() if os.name == "nt" else UfwAdapter()
     geoip = HTTPXGeoIPAdapter()
     detector = GroqThreatDetector(args.groq_key)
-    whitelist = {"127.0.0.1", "localhost"}
-    if os.path.exists(args.whitelist):
-        with open(args.whitelist, encoding="utf-8") as file:
-            whitelist.update(line.strip() for line in file if line.strip())
+    whitelist = Whitelist.from_file(args.whitelist)
 
     analyzer = SOCAnalyzer(
         detector,
