@@ -38,7 +38,8 @@ La separación entre recolección, análisis y ejecución mantiene el flujo fác
 
 ## Características
 
-- Monitorización de logs tipo syslog, SSH, Apache y Nginx.
+- Monitorización de logs tipo syslog, SSH, Apache y Nginx (incluidos 403/404 de los
+  access logs), con IPv4 e IPv6.
 - Clasificación estructurada mediante Groq y `openai/gpt-oss-20b`.
 - Bloqueo con `netsh` en Windows o `ufw` en Linux.
 - Whitelist para evitar bloqueos accidentales.

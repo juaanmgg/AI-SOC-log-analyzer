@@ -34,6 +34,7 @@ src/ai_soc/
 └── services/
     ├── analyzer.py
     ├── candidates.py
+    ├── collector.py
     ├── heuristic.py
     ├── rollback.py
     ├── sanitizer.py
@@ -50,7 +51,8 @@ src/ai_soc/
 - **Servicios** (`src/ai_soc/services`): `SOCAnalyzer` coordina la
   sanitización (`LogSanitizer`), la detección estructurada
   (`GroqThreatDetector`) y `HeuristicFallbackAnalyzer`; `LogTailer` y
-  `RollbackWorker` aíslan los bucles de I/O y rollback. `CandidateSelector`
+  `RollbackWorker` aíslan los bucles de I/O y rollback. `collector`
+  agrupa las líneas sospechosas por IP origen (IPv4/IPv6), `CandidateSelector`
   evita reenviar IPs con bloqueo vigente o en cooldown y `Whitelist` resuelve
   IPs y rangos CIDR exentos.
 - **GeoIP** (`src/ai_soc/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,

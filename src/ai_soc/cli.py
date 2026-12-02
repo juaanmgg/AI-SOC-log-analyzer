@@ -5,7 +5,7 @@ import logging
 import os
 import signal
 import time
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Iterable, Mapping
 from types import FrameType
 from typing import NoReturn, cast
@@ -17,6 +17,7 @@ from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.common.logging import setup_logging
 from ai_soc.services.analyzer import SOCAnalyzer
 from ai_soc.services.candidates import CandidateSelector
+from ai_soc.services.collector import collect_suspicious_logs
 from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
 from ai_soc.services.rollback import RollbackWorker
 from ai_soc.services.sanitizer import LogSanitizer
@@ -35,18 +36,6 @@ def _positive_integer(value: str) -> int:
     if number <= 0:
         raise argparse.ArgumentTypeError("debe ser un entero positivo")
     return number
-
-
-def _collect_logs(lines: Iterable[str]) -> dict[str, list[str]]:
-    grouped: dict[str, list[str]] = defaultdict(list)
-    for line in lines:
-        if any(keyword in line.lower() for keyword in ("failed", "invalid", "error", "denied")):
-            parts = line.split()
-            for part in parts:
-                if part.count(".") == 3 and all(item.isdigit() for item in part.split(".")):
-                    grouped[part].append(line.strip())
-                    break
-    return grouped
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -81,7 +70,7 @@ def run_analysis_cycle(
     analyzer: SOCAnalyzer,
 ) -> Mapping[str, list[str]] | None:
     """Agrupa la ventana, filtra candidatas y las envía una sola vez al analizador."""
-    candidates = selector.select(_collect_logs(lines))
+    candidates = selector.select(collect_suspicious_logs(lines))
     if not candidates:
         return None
     result = analyzer.process(candidates)

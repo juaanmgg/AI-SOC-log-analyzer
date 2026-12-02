@@ -57,19 +57,26 @@ def test_cli_installs_and_restores_signal_handlers() -> None:
     assert signal_call.call_count == 4
 
 
-def test_cli_collects_only_suspicious_ipv4_lines() -> None:
-    result = cli._collect_logs(
+def test_cli_cycle_collects_only_suspicious_lines() -> None:
+    selector = MagicMock()
+    selector.select.return_value = {}
+
+    cli.run_analysis_cycle(
         [
             "Failed password from 203.0.113.8",
             "Successful login from 203.0.113.8",
             "Invalid user from 198.51.100.4",
-        ]
+        ],
+        selector,
+        MagicMock(),
     )
 
-    assert result == {
-        "203.0.113.8": ["Failed password from 203.0.113.8"],
-        "198.51.100.4": ["Invalid user from 198.51.100.4"],
-    }
+    selector.select.assert_called_once_with(
+        {
+            "203.0.113.8": ["Failed password from 203.0.113.8"],
+            "198.51.100.4": ["Invalid user from 198.51.100.4"],
+        }
+    )
 
 
 def test_cli_main_stops_cleanly_after_shutdown() -> None:
