@@ -126,8 +126,8 @@ Argumentos:
 - `--dry-run`: muestra las acciones sin ejecutarlas.
 - `--json-logs`: emite los registros en formato JSON estructurado.
 
-`soc_agent.py` permanece disponible como shim de compatibilidad para consumidores
-existentes; las nuevas instalaciones deben usar `python -m ai_soc.cli`.
+El único punto de entrada es `python -m ai_soc.cli`. Desde la versión 0.2.0 ya no existe
+`soc_agent.py` (consulta el [CHANGELOG](CHANGELOG.md)).
 
 El modelo usado es fijo: `openai/gpt-oss-20b`. Ollama y LangGraph no forman parte del runtime.
 

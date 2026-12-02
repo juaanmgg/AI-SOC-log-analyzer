@@ -1,8 +1,7 @@
 # Arquitectura
 
 El analizador mantiene un pipeline secuencial y separa el dominio de los efectos
-externos. `soc_agent.py` continúa siendo una fachada retrocompatible durante la
-migración.
+externos. El punto de entrada es `python -m ai_soc.cli` (`src/ai_soc/cli.py`).
 
 ```mermaid
 flowchart LR
@@ -24,6 +23,7 @@ flowchart LR
 
 ```text
 src/ai_soc/
+├── cli.py
 ├── domain/models.py
 ├── adapters/
 │   ├── database.py
@@ -57,8 +57,8 @@ src/ai_soc/
   IPs y rangos CIDR exentos.
 - **GeoIP** (`src/ai_soc/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,
   timeout, reintentos y caché con TTL.
-- **Compatibilidad** (`soc_agent.py`): API existente y CLI hasta completar la
-  migración.
+- **CLI** (`src/ai_soc/cli.py`): compone los adaptadores y servicios y ejecuta
+  el bucle de vigilancia.
 
 ## Contratos de datos
 

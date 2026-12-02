@@ -43,3 +43,37 @@ def test_whitelist_example_loads_without_warnings(caplog: pytest.LogCaptureFixtu
 
     assert caplog.records == []
     assert "192.168.1.1" in whitelist
+
+
+def test_legacy_facade_is_removed() -> None:
+    import importlib.util
+
+    assert not (ROOT / "soc_agent.py").exists()
+    assert importlib.util.find_spec("ai_soc.compat") is None
+
+
+def _declared_dependencies() -> set[str]:
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    block = pyproject.split("dependencies = [", 1)[1].split("]", 1)[0]
+    names = {re.split(r"[<>=!~ ]", item.strip().strip('",'))[0] for item in block.splitlines()}
+    requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    names |= {re.split(r"[<>=!~ ]", line.strip())[0] for line in requirements}
+    return {name for name in names if name}
+
+
+def test_unused_legacy_dependencies_are_dropped() -> None:
+    dependencies = _declared_dependencies()
+
+    assert "requests" not in dependencies
+    assert "langchain-core" not in dependencies
+    assert "langchain-groq" in dependencies
+
+
+def test_version_is_0_2_0_and_changelog_documents_breaking_change() -> None:
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    assert re.search(r'^version = "0\.2\.0"$', pyproject, re.MULTILINE)
+    assert "## [0.2.0]" in changelog
+    assert "soc_agent.py" in changelog
+    assert "python -m ai_soc.cli" in changelog

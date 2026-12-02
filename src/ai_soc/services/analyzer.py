@@ -1,17 +1,13 @@
 """Orquestación del análisis LLM y su fallback heurístico."""
 
-import ipaddress
 import logging
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
-
-from pydantic import ValidationError
 
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.adapters.firewall.base import FirewallAdapter
 from ai_soc.adapters.geo import GeoIPProvider
 from ai_soc.adapters.llm import GroqThreatDetector
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from ai_soc.domain.models import ThreatReport
 from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
 from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.whitelist import IPAddress, Whitelist, normalize_ip
@@ -111,31 +107,3 @@ class SOCAnalyzer:
 
 
 AnalyzerService = SOCAnalyzer
-
-
-def normalize_threats(result: Any) -> list[ThreatItem]:
-    """Normaliza respuestas parciales para consumidores legacy."""
-    if not isinstance(result, dict):
-        raise TypeError("La respuesta del LLM debe ser un objeto JSON")
-    threats = result.get("amenazas", [])
-    if not isinstance(threats, list):
-        raise TypeError("'amenazas' debe ser una lista")
-    normalized: list[ThreatItem] = []
-    for threat in threats:
-        if not isinstance(threat, dict) or not isinstance(threat.get("ip"), str):
-            continue
-        try:
-            ipaddress.ip_address(threat["ip"])
-            severity = threat.get("severidad", SeverityEnum.MEDIA.value)
-            if severity not in {item.value for item in SeverityEnum}:
-                severity = SeverityEnum.MEDIA.value
-            normalized.append(
-                ThreatItem(
-                    ip=threat["ip"],
-                    tipo=str(threat.get("tipo", "Desconocido")),
-                    severidad=severity,
-                )
-            )
-        except (ValueError, ValidationError):
-            continue
-    return normalized
