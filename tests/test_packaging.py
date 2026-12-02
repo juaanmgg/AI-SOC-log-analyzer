@@ -85,3 +85,17 @@ def test_readme_docker_example_mounts_a_data_directory() -> None:
     assert '-v "$(pwd)/data:/app/data"' in readme
     assert "--db /app/data/threat_intel.db" in readme
     assert "touch threat_intel.db" not in readme
+
+
+def _changelog_section(title: str) -> str:
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    return changelog.split(f"### {title}", 1)[1].split("\n### ", 1)[0]
+
+
+def test_changelog_lists_min_severity_default_and_db_migration_as_breaking() -> None:
+    breaking = _changelog_section("⚠️ Cambios incompatibles")
+
+    assert "--min-severity" in breaking
+    assert "Baja" in breaking
+    assert "--db" in breaking
+    assert "data/" in breaking

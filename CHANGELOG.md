@@ -20,6 +20,21 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 - Se elimina `ai_soc.services.analyzer.normalize_threats`, que solo usaba la fachada legacy.
 - `langchain-core` y `requests` dejan de ser dependencias directas.
+- **Nuevo umbral por defecto `--min-severity Media`:** las amenazas de severidad `Baja`, que
+  antes se bloqueaban, ahora se registran como ignoradas. Para recuperar el comportamiento
+  anterior usa `--min-severity Baja`.
+
+#### Migración de la base de datos en Docker
+
+Si montabas `threat_intel.db` como archivo (`-v "$(pwd)/threat_intel.db:/app/threat_intel.db"`),
+muévela a un directorio de datos y monta ese directorio. Así persisten también los archivos
+`-wal` y `-shm` de SQLite:
+
+```bash
+mkdir -p data
+mv threat_intel.db data/   # y threat_intel.db-wal / -shm si existen
+docker run ... -v "$(pwd)/data:/app/data" ai-soc ... --db /app/data/threat_intel.db
+```
 
 ### Seguridad
 
@@ -39,8 +54,8 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   analizador no se reenvían al LLM.
 - Opción `--db` para elegir la ruta de la base de datos SQLite. El ejemplo de Docker monta
   un directorio de datos para que persistan los archivos `-wal` y `-shm`.
-- Opción `--min-severity` (por defecto `Media`): las amenazas por debajo de ese umbral no
-  se bloquean.
+- Opción `--min-severity` para fijar la severidad mínima que se bloquea (ver "Cambios
+  incompatibles" para su valor por defecto).
 - `whitelist.example.txt`.
 
 ### Corregido
