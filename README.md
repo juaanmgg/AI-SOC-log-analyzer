@@ -183,7 +183,7 @@ mypy src/ai_soc
 pip-audit -r requirements.txt
 ```
 
-La suite exige una cobertura mínima del 80%. Las pruebas mockean el LLM, la
+La suite exige una cobertura mínima del 90%. Las pruebas mockean el LLM, la
 geolocalización y los comandos de firewall; no necesitan una API key ni
 modificar el firewall real.
 

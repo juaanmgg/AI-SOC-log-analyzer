@@ -99,3 +99,9 @@ def test_changelog_lists_min_severity_default_and_db_migration_as_breaking() -> 
     assert "Baja" in breaking
     assert "--db" in breaking
     assert "data/" in breaking
+
+
+def test_coverage_gate_is_90_percent() -> None:
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+    assert "--cov-fail-under=90" in pyproject
