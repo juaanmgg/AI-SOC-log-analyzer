@@ -116,3 +116,19 @@ def test_ci_has_docker_smoke_job() -> None:
     assert "docker run --rm" in docker_job and "--help" in docker_job
     assert "-- --db" in docker_job
     assert "-- --min-severity" in docker_job
+
+
+def test_e2e_vm_script_is_valid_and_documented() -> None:
+    import os
+    import shutil
+    import subprocess
+
+    script = ROOT / "scripts" / "e2e_vm.sh"
+    assert script.is_file() and os.access(script, os.X_OK)
+    assert (ROOT / "scripts" / "e2e_guest.py").is_file()
+    bash = shutil.which("bash")
+    assert bash is not None
+    subprocess.run([bash, "-n", str(script)], check=True, shell=False)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## Prueba E2E en VM" in readme
+    assert "scripts/e2e_vm.sh" in readme
