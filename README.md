@@ -104,6 +104,12 @@ python -m ai_soc.cli --log /var/log/auth.log --auto-block
 
 `--dry-run` fuerza la simulación y evita tanto el firewall como las consultas de geolocalización.
 
+> **Nota sobre UFW:** los bloqueos se crean con `ufw prepend deny from <IP> to any`, de modo
+> que quedan por delante de reglas `allow` previas (por ejemplo `allow 22/tcp`), que de otro
+> modo tendrían prioridad y anularían el bloqueo. `prepend` funciona con IPv4 e IPv6 y
+> requiere UFW 0.36 o superior. El rollback usa `ufw delete deny from <IP> to any`, que
+> elimina esa misma regla.
+
 Argumentos:
 
 - `--log`: ruta del archivo de log que se monitoriza.
