@@ -37,6 +37,8 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   Apache y Nginx.
 - Opción `--cooldown-seconds`: las IPs con un bloqueo vigente o enviadas recientemente al
   analizador no se reenvían al LLM.
+- Opción `--db` para elegir la ruta de la base de datos SQLite. El ejemplo de Docker monta
+  un directorio de datos para que persistan los archivos `-wal` y `-shm`.
 - `whitelist.example.txt`.
 
 ### Corregido

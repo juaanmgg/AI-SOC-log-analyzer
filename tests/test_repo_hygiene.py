@@ -18,6 +18,7 @@ CI_BADGE = (
         "threat_intel.db",
         "threat_intel.db-wal",
         "threat_intel.db-shm",
+        "data/threat_intel.db",
         "whitelist.txt",
         ".env",
         "venv/bin/python",

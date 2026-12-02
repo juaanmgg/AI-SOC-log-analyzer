@@ -77,3 +77,11 @@ def test_version_is_0_2_0_and_changelog_documents_breaking_change() -> None:
     assert "## [0.2.0]" in changelog
     assert "soc_agent.py" in changelog
     assert "python -m ai_soc.cli" in changelog
+
+
+def test_readme_docker_example_mounts_a_data_directory() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert '-v "$(pwd)/data:/app/data"' in readme
+    assert "--db /app/data/threat_intel.db" in readme
+    assert "touch threat_intel.db" not in readme

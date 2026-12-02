@@ -121,6 +121,7 @@ Argumentos:
   Las IPs con un bloqueo vigente en la base de datos tampoco se reenvían.
 - `--ban-time`: duración del bloqueo en horas (por defecto: `24`).
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
+- `--db`: ruta de la base de datos SQLite (por defecto: `threat_intel.db`).
 - `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`.
 - `--auto-block`: permite aplicar bloqueos reales; está desactivado por defecto.
 - `--dry-run`: muestra las acciones sin ejecutarlas.
@@ -144,12 +145,13 @@ docker build -t ai-soc .
 La imagen instala el paquete (`pip install .`) y su punto de entrada es
 `python -m ai_soc.cli`, así que los argumentos de `docker run` se pasan directamente a la CLI.
 
-Prepara la whitelist y crea el archivo de base de datos **antes** de montarlo; si no
-existe, Docker crearía un directorio con ese nombre en su lugar:
+Prepara la whitelist y un directorio para los datos. Se monta un **directorio** y no el
+archivo de la base de datos, porque SQLite en modo WAL crea junto a ella los archivos
+`-wal` y `-shm`, que también deben persistir:
 
 ```bash
 cp whitelist.example.txt whitelist.txt   # edítalo con tus IPs y rangos
-touch threat_intel.db
+mkdir -p data
 ```
 
 Ejecuta el analizador pasando la clave sin incluirla en la imagen:
@@ -159,8 +161,8 @@ docker run --cap-drop=ALL --cap-add=NET_ADMIN --network host \
   -e GROQ_API_KEY="TU_API_KEY" \
   -v /var/log/auth.log:/app/auth.log:ro \
   -v "$(pwd)/whitelist.txt:/app/whitelist.txt:ro" \
-  -v "$(pwd)/threat_intel.db:/app/threat_intel.db" \
-  ai-soc --log /app/auth.log --whitelist /app/whitelist.txt
+  -v "$(pwd)/data:/app/data" \
+  ai-soc --log /app/auth.log --whitelist /app/whitelist.txt --db /app/data/threat_intel.db
 ```
 
 Comprueba la imagen con `docker run --rm ai-soc --help`.

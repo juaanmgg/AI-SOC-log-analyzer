@@ -43,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log", required=True)
     parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
     parser.add_argument("--whitelist", default="whitelist.txt")
+    parser.add_argument(
+        "--db",
+        default="threat_intel.db",
+        help="ruta de la base de datos SQLite (por defecto: threat_intel.db)",
+    )
     parser.add_argument("--ban-time", type=_positive_integer, default=24)
     parser.add_argument("--threshold", type=_positive_integer, default=3)
     parser.add_argument("--window-seconds", type=_positive_integer, default=60)
@@ -115,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.groq_key:
         raise SystemExit("Falta GROQ_API_KEY. Configura la variable de entorno.")
 
-    database = DatabaseManager()
+    database = DatabaseManager(args.db)
     firewall = NetshAdapter() if os.name == "nt" else UfwAdapter()
     geoip = HTTPXGeoIPAdapter()
     detector = GroqThreatDetector(args.groq_key)

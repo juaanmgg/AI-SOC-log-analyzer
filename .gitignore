@@ -14,6 +14,7 @@ __pycache__/
 
 # Datos locales y secretos
 threat_intel.db*
+data/
 whitelist.txt
 .env
 
