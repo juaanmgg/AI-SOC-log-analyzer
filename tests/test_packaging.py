@@ -105,3 +105,14 @@ def test_coverage_gate_is_90_percent() -> None:
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
     assert "--cov-fail-under=90" in pyproject
+
+
+def test_ci_has_docker_smoke_job() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    docker_job = workflow.split("\n  docker:\n", 1)[1]
+
+    assert "runs-on: ubuntu-latest" in docker_job
+    assert "docker build" in docker_job
+    assert "docker run --rm" in docker_job and "--help" in docker_job
+    assert "-- --db" in docker_job
+    assert "-- --min-severity" in docker_job

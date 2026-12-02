@@ -44,3 +44,19 @@ jobs:
     - name: Audit dependencies
       run: |
         pip-audit -r requirements.txt
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build image
+      run: docker build -t ai-soc:ci .
+
+    - name: Smoke test (--help)
+      run: |
+        docker run --rm ai-soc:ci --help > help.txt
+        cat help.txt
+        grep -q -- --db help.txt
+        grep -q -- --min-severity help.txt
