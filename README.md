@@ -141,15 +141,29 @@ Construye la imagen:
 docker build -t ai-soc .
 ```
 
+La imagen instala el paquete (`pip install .`) y su punto de entrada es
+`python -m ai_soc.cli`, así que los argumentos de `docker run` se pasan directamente a la CLI.
+
+Prepara la whitelist y crea el archivo de base de datos **antes** de montarlo; si no
+existe, Docker crearía un directorio con ese nombre en su lugar:
+
+```bash
+cp whitelist.example.txt whitelist.txt   # edítalo con tus IPs y rangos
+touch threat_intel.db
+```
+
 Ejecuta el analizador pasando la clave sin incluirla en la imagen:
 
 ```bash
 docker run --cap-drop=ALL --cap-add=NET_ADMIN --network host \
   -e GROQ_API_KEY="TU_API_KEY" \
   -v /var/log/auth.log:/app/auth.log:ro \
+  -v "$(pwd)/whitelist.txt:/app/whitelist.txt:ro" \
   -v "$(pwd)/threat_intel.db:/app/threat_intel.db" \
   ai-soc --log /app/auth.log --whitelist /app/whitelist.txt
 ```
+
+Comprueba la imagen con `docker run --rm ai-soc --help`.
 
 ---
 
