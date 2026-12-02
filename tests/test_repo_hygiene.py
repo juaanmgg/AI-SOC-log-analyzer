@@ -50,3 +50,15 @@ def test_readme_uses_real_ci_badge() -> None:
 
     assert CI_BADGE in readme
     assert "badge/build-passing" not in readme
+
+
+def test_no_tracked_file_matches_gitignore() -> None:
+    result = subprocess.run(
+        ["git", "ls-files", "--cached", "--ignored", "--exclude-standard"],
+        cwd=ROOT,
+        check=True,
+        shell=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.splitlines() == []
