@@ -40,7 +40,10 @@ class RollbackWorker:
 
     def _run(self) -> None:
         while not self._stop_event.is_set():
-            self._process_expired()
+            try:
+                self._process_expired()
+            except Exception:
+                LOGGER.exception("Fallo en el rollback; se reintentará en la próxima pasada")
             self._stop_event.wait(self.interval)
 
     def _process_expired(self) -> None:

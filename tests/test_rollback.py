@@ -1,4 +1,7 @@
+import logging
+import sqlite3
 import time
+from threading import Event
 from unittest.mock import MagicMock
 
 import pytest
@@ -36,3 +39,24 @@ def test_rollback_worker_starts_and_stops_daemon() -> None:
 def test_rollback_rejects_non_positive_interval() -> None:
     with pytest.raises(ValueError, match="positivo"):
         RollbackWorker(MagicMock(), MagicMock(), interval=0)
+
+
+def test_rollback_thread_survives_database_error(caplog: pytest.LogCaptureFixture) -> None:
+    unblocked = Event()
+    database = MagicMock()
+    database.obtener_ips_expiradas.side_effect = [
+        sqlite3.OperationalError("database is locked"),
+        ["203.0.113.1"],
+    ]
+    database.marcar_desbloqueada.side_effect = lambda _ip: unblocked.set()
+    # Tras la segunda pasada el doble se agota (StopIteration): también debe sobrevivir.
+    worker = RollbackWorker(database, MagicMock(), interval=0.01)
+
+    with caplog.at_level(logging.ERROR, logger="ai_soc.services.rollback"):
+        worker.start()
+        retried = unblocked.wait(timeout=5)
+        worker.stop()
+
+    assert retried
+    database.marcar_desbloqueada.assert_called_once_with("203.0.113.1")
+    assert caplog.records[0].exc_info is not None
