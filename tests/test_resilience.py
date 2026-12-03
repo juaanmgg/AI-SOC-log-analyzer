@@ -1,10 +1,14 @@
 import threading
 import time
+from unittest.mock import MagicMock
 
 import httpx
+import pytest
 
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.adapters.geo import HTTPXGeoIPAdapter
+from ai_soc.services.analyzer import SOCAnalyzer
+from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.tailer import LogTailer
 
 
@@ -92,3 +96,19 @@ def test_database_wal_allows_concurrent_writes(tmp_path) -> None:
     assert errors == []
     with database._connection() as connection:
         assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+
+
+def test_fallback_failure_does_not_carry_the_llm_error() -> None:
+    """El error del LLM puede contener la clave: no debe acabar en el traceback registrado."""
+    detector = MagicMock()
+    detector.analyze.side_effect = RuntimeError("Illegal header value b'Bearer secreto'")
+    fallback = MagicMock()
+    fallback.analyze.side_effect = ValueError("fallo del fallback")
+    analyzer = SOCAnalyzer(
+        detector, fallback, LogSanitizer(), MagicMock(), MagicMock(), MagicMock(), set(), 1
+    )
+
+    with pytest.raises(ValueError, match="fallo del fallback") as caught:
+        analyzer.process({"203.0.113.5": ["Failed password from 203.0.113.5"]})
+
+    assert caught.value.__context__ is None
