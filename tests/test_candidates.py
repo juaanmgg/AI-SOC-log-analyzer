@@ -7,6 +7,7 @@ import pytest
 from ai_soc import cli
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.services.candidates import CandidateSelector
+from ai_soc.services.monitor import WindowMonitor
 from ai_soc.services.whitelist import Whitelist
 
 ATTACK_LINES = [
@@ -170,3 +171,27 @@ def test_cli_shares_whitelist_between_selector_and_analyzer(tmp_path) -> None:
     selector_whitelist = selector_class.call_args.kwargs["whitelist"]
     assert "10.1.2.3" in selector_whitelist
     assert selector_whitelist is analyzer_class.call_args.args[6]
+
+
+def test_candidates_of_failed_cycle_are_retried_in_the_next_one(database: DatabaseManager) -> None:
+    clock = FakeClock()
+    selector = CandidateSelector(database, threshold=3, cooldown_seconds=60, clock=clock)
+    analyzer = MagicMock()
+    analyzer.process.side_effect = [RuntimeError("database is locked"), {}]
+    monitor = WindowMonitor(
+        lambda lines: cli.run_analysis_cycle(lines, selector, analyzer),
+        window_seconds=60,
+        interval=10,
+        clock=clock,
+    )
+    for line in ATTACK_LINES:
+        monitor.add_line(line)
+
+    for _ in range(3):  # falla, se reintenta con éxito y queda en cooldown
+        clock.now += 10
+        monitor.tick()
+
+    assert [call.args[0] for call in analyzer.process.call_args_list] == [
+        {"203.0.113.9": ATTACK_LINES},
+        {"203.0.113.9": ATTACK_LINES},
+    ]

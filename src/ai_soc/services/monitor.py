@@ -1,8 +1,11 @@
 """Ventana deslizante de líneas y disparo periódico del análisis."""
 
+import logging
 import time
 from collections import deque
 from collections.abc import Callable, Iterable
+
+LOGGER = logging.getLogger(__name__)
 
 
 class WindowMonitor:
@@ -11,6 +14,9 @@ class WindowMonitor:
     ``tick()`` debe llamarse también cuando no llegan líneas (el ``LogTailer`` lo hace
     al quedar inactivo): si no, un ataque que llega de golpe y va seguido de silencio
     no se analizaría nunca.
+
+    Un ciclo que falla se registra y no detiene la vigilancia: se reintenta pasado
+    ``interval`` con las líneas que sigan en la ventana.
     """
 
     def __init__(
@@ -42,5 +48,11 @@ class WindowMonitor:
         if now - self._last_check < self.interval:
             return
         self._last_check = now
-        if self._recent:
+        if not self._recent:
+            return
+        try:
             self._cycle([line for _, line in self._recent])
+        except Exception:
+            LOGGER.exception("Fallo en el ciclo de análisis; la vigilancia continúa")
+            # Se cuenta desde el final: un ciclo lento que falla se repetiría sin pausa.
+            self._last_check = self._clock()
