@@ -65,5 +65,11 @@ docker run ... -v "$(pwd)/data:/app/data" ai-soc ... --db /app/data/threat_intel
   inactividad (detectado con la prueba E2E en VM).
 - Un SIGTERM recibido mientras se consultaba al LLM se trataba como fallo del LLM y el
   proceso seguía en marcha: `GracefulShutdown` hereda ahora de `BaseException`.
+- Un fallo puntual en un ciclo de análisis (SQLite bloqueada, GeoIP, firewall...) detenía el
+  proceso. Ahora se registra, la vigilancia continúa y las IPs afectadas se reintentan.
+- Un fallo puntual en el rollback detenía su hilo sin avisar y las IPs expiradas seguían
+  bloqueadas hasta reiniciar. Ahora se registra y se reintenta en la siguiente pasada.
+- Con `--json-logs` los errores se registraban sin su causa: ahora incluyen el traceback en
+  el campo `exception`.
 - `LogTailer` tolera bytes no UTF-8 y no pierde líneas tras una rotación ni un truncado.
 - La imagen Docker instala el paquete y arranca con `python -m ai_soc.cli`.
