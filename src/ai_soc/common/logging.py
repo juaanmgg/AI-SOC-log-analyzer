@@ -25,6 +25,8 @@ class JSONFormatter(logging.Formatter):
                 if key not in self._reserved and not key.startswith("_")
             }
         )
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False, default=str)
 
 
