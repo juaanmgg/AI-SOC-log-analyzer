@@ -1,12 +1,13 @@
 """Selección de IPs candidatas: sin reenviar bloqueos vigentes ni repetir en cooldown."""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from ai_soc import cli
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.services.candidates import CandidateSelector
+from ai_soc.services.whitelist import Whitelist
 
 ATTACK_LINES = [
     "Failed password for root from 203.0.113.9 port 1 ssh2",
@@ -124,3 +125,48 @@ def test_cli_cooldown_defaults_to_window_seconds() -> None:
     assert cli.resolve_cooldown(args) == 90
     args = cli.build_parser().parse_args(["--log", "auth.log", "--cooldown-seconds", "30"])
     assert cli.resolve_cooldown(args) == 30
+
+
+def test_selector_excludes_whitelisted_ips_before_llm(database: DatabaseManager) -> None:
+    selector = CandidateSelector(
+        database, threshold=1, cooldown_seconds=60, whitelist=Whitelist(["203.0.113.0/24"])
+    )
+    analyzer = MagicMock()
+    lines = [*ATTACK_LINES, "Failed password for root from 198.51.100.50 port 9 ssh2"]
+
+    cli.run_analysis_cycle(lines, selector, analyzer)
+
+    analyzer.process.assert_called_once_with(
+        {"198.51.100.50": ["Failed password for root from 198.51.100.50 port 9 ssh2"]}
+    )
+
+
+def test_selector_excludes_loopback_by_default(database: DatabaseManager) -> None:
+    selector = CandidateSelector(database, threshold=1, cooldown_seconds=60)
+
+    assert selector.select({"127.0.0.1": ["error"], "::1": ["error"]}) == {}
+
+
+def test_cli_shares_whitelist_between_selector_and_analyzer(tmp_path) -> None:
+    whitelist_file = tmp_path / "whitelist.txt"
+    whitelist_file.write_text("10.0.0.0/8\n", encoding="utf-8")
+    tailer = MagicMock()
+    tailer.follow.side_effect = cli.GracefulShutdown
+    with (
+        patch("ai_soc.cli.setup_logging"),
+        patch("ai_soc.cli.DatabaseManager"),
+        patch("ai_soc.cli.UfwAdapter"),
+        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
+        patch("ai_soc.cli.GroqThreatDetector"),
+        patch("ai_soc.cli.SOCAnalyzer") as analyzer_class,
+        patch("ai_soc.cli.CandidateSelector") as selector_class,
+        patch("ai_soc.cli.RollbackWorker"),
+        patch("ai_soc.cli.LogTailer", return_value=tailer),
+        patch("ai_soc.cli.install_signal_handlers", return_value={}),
+        patch("ai_soc.cli.restore_signal_handlers"),
+    ):
+        cli.main(["--log", "a", "--groq-key", "k", "--whitelist", str(whitelist_file)])
+
+    selector_whitelist = selector_class.call_args.kwargs["whitelist"]
+    assert "10.1.2.3" in selector_whitelist
+    assert selector_whitelist is analyzer_class.call_args.args[6]

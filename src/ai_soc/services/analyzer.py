@@ -1,17 +1,13 @@
 """Orquestación del análisis LLM y su fallback heurístico."""
 
-import ipaddress
 import logging
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
-
-from pydantic import ValidationError
 
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.adapters.firewall.base import FirewallAdapter
 from ai_soc.adapters.geo import GeoIPProvider
 from ai_soc.adapters.llm import GroqThreatDetector
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from ai_soc.domain.models import SeverityEnum, ThreatReport
 from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
 from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.whitelist import IPAddress, Whitelist, normalize_ip
@@ -34,6 +30,7 @@ class SOCAnalyzer:
         ban_time_hours: int,
         auto_block: bool = False,
         dry_run: bool = False,
+        min_severity: SeverityEnum = SeverityEnum.MEDIA,
     ) -> None:
         self.detector = detector
         self.fallback = fallback
@@ -45,6 +42,7 @@ class SOCAnalyzer:
         self.ban_time_hours = ban_time_hours
         self.auto_block = auto_block
         self.dry_run = dry_run
+        self.min_severity = min_severity
 
     def analyze(self, raw_logs: Mapping[str, Sequence[str]]) -> ThreatReport:
         """Sanitiza, agrega y clasifica logs con fallback resiliente."""
@@ -86,6 +84,20 @@ class SOCAnalyzer:
             if ip in self.whitelist:
                 actions.append(f"Ignorada (Whitelist): {ip}")
                 continue
+            if threat.severidad.rank < self.min_severity.rank:
+                actions.append(
+                    f"Ignorada (severidad {threat.severidad.value} < mínimo "
+                    f"{self.min_severity.value}): {ip}"
+                )
+                LOGGER.info(
+                    "Amenaza por debajo de la severidad mínima",
+                    extra={
+                        "ip": ip,
+                        "severity": threat.severidad.value,
+                        "min_severity": self.min_severity.value,
+                    },
+                )
+                continue
             if self.dry_run or not self.auto_block:
                 actions.append(f"Simulada: {ip} - {threat.tipo}")
                 LOGGER.info("Acción simulada", extra={"ip": ip, "tipo": threat.tipo})
@@ -111,31 +123,3 @@ class SOCAnalyzer:
 
 
 AnalyzerService = SOCAnalyzer
-
-
-def normalize_threats(result: Any) -> list[ThreatItem]:
-    """Normaliza respuestas parciales para consumidores legacy."""
-    if not isinstance(result, dict):
-        raise TypeError("La respuesta del LLM debe ser un objeto JSON")
-    threats = result.get("amenazas", [])
-    if not isinstance(threats, list):
-        raise TypeError("'amenazas' debe ser una lista")
-    normalized: list[ThreatItem] = []
-    for threat in threats:
-        if not isinstance(threat, dict) or not isinstance(threat.get("ip"), str):
-            continue
-        try:
-            ipaddress.ip_address(threat["ip"])
-            severity = threat.get("severidad", SeverityEnum.MEDIA.value)
-            if severity not in {item.value for item in SeverityEnum}:
-                severity = SeverityEnum.MEDIA.value
-            normalized.append(
-                ThreatItem(
-                    ip=threat["ip"],
-                    tipo=str(threat.get("tipo", "Desconocido")),
-                    severidad=severity,
-                )
-            )
-        except (ValueError, ValidationError):
-            continue
-    return normalized

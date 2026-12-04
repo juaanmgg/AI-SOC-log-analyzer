@@ -6,8 +6,8 @@
   integraciones externas y servicios para la orquestación.
 - Las dependencias deben apuntar hacia el dominio; el dominio no importa SQLite,
   subprocess, HTTP ni proveedores LLM.
-- Mantener `soc_agent.py` como fachada de compatibilidad hasta completar una
-  migración explícita de consumidores.
+- El único punto de entrada es `python -m ai_soc.cli`; no reintroducir fachadas
+  de compatibilidad fuera del paquete `ai_soc`.
 
 ## Seguridad
 

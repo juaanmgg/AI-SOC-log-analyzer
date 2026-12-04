@@ -96,3 +96,32 @@ def test_analyzer_processes_firewall_failure_without_persisting() -> None:
 
     assert result["acciones_ejecutadas"] == ["Error de firewall: 198.51.100.8"]
     database.registrar_amenaza.assert_not_called()
+
+
+def test_dry_run_never_touches_firewall_database_or_geoip() -> None:
+    detector = MagicMock()
+    detector.analyze.return_value = ThreatReport(
+        amenazas=[ThreatItem(ip="198.51.100.9", tipo="Scanner", severidad=SeverityEnum.ALTA)]
+    )
+    database = MagicMock()
+    firewall = MagicMock(spec=FirewallAdapter)
+    geoip = MagicMock(spec=GeoIPProvider)
+    analyzer = SOCAnalyzer(
+        detector=detector,
+        fallback=HeuristicFallbackAnalyzer(),
+        sanitizer=LogSanitizer(),
+        database=database,
+        firewall=firewall,
+        geoip=geoip,
+        whitelist=set(),
+        ban_time_hours=1,
+        auto_block=True,
+        dry_run=True,
+    )
+
+    result = analyzer.process({"198.51.100.9": ["Failed password from 198.51.100.9"]})
+
+    assert result["acciones_ejecutadas"] == ["Simulada: 198.51.100.9 - Scanner"]
+    firewall.block_ip.assert_not_called()
+    database.registrar_amenaza.assert_not_called()
+    geoip.get_country.assert_not_called()

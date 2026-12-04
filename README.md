@@ -82,6 +82,8 @@ export GROQ_API_KEY="TU_API_KEY"
 Añade las IP o rangos CIDR protegidos a `whitelist.txt`, uno por línea (por ejemplo
 `192.168.1.1` o `10.0.0.0/8`). Las líneas vacías y los comentarios con `#` se ignoran
 y las entradas inválidas generan un aviso. `127.0.0.0/8` y `::1` están siempre incluidos.
+Las IPs de la whitelist se descartan antes de consultar al LLM, para no gastar cuota, y el
+analizador las vuelve a comprobar antes de actuar.
 
 ---
 
@@ -121,13 +123,16 @@ Argumentos:
   Las IPs con un bloqueo vigente en la base de datos tampoco se reenvían.
 - `--ban-time`: duración del bloqueo en horas (por defecto: `24`).
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
+- `--db`: ruta de la base de datos SQLite (por defecto: `threat_intel.db`).
 - `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`.
+- `--min-severity`: severidad mínima para bloquear: `Baja`, `Media`, `Alta` o `Crítica`
+  (por defecto: `Media`). Las amenazas por debajo se registran como ignoradas.
 - `--auto-block`: permite aplicar bloqueos reales; está desactivado por defecto.
 - `--dry-run`: muestra las acciones sin ejecutarlas.
 - `--json-logs`: emite los registros en formato JSON estructurado.
 
-`soc_agent.py` permanece disponible como shim de compatibilidad para consumidores
-existentes; las nuevas instalaciones deben usar `python -m ai_soc.cli`.
+El único punto de entrada es `python -m ai_soc.cli`. Desde la versión 0.2.0 ya no existe
+`soc_agent.py` (consulta el [CHANGELOG](CHANGELOG.md)).
 
 El modelo usado es fijo: `openai/gpt-oss-20b`. Ollama y LangGraph no forman parte del runtime.
 
@@ -144,12 +149,13 @@ docker build -t ai-soc .
 La imagen instala el paquete (`pip install .`) y su punto de entrada es
 `python -m ai_soc.cli`, así que los argumentos de `docker run` se pasan directamente a la CLI.
 
-Prepara la whitelist y crea el archivo de base de datos **antes** de montarlo; si no
-existe, Docker crearía un directorio con ese nombre en su lugar:
+Prepara la whitelist y un directorio para los datos. Se monta un **directorio** y no el
+archivo de la base de datos, porque SQLite en modo WAL crea junto a ella los archivos
+`-wal` y `-shm`, que también deben persistir:
 
 ```bash
 cp whitelist.example.txt whitelist.txt   # edítalo con tus IPs y rangos
-touch threat_intel.db
+mkdir -p data
 ```
 
 Ejecuta el analizador pasando la clave sin incluirla en la imagen:
@@ -159,8 +165,8 @@ docker run --cap-drop=ALL --cap-add=NET_ADMIN --network host \
   -e GROQ_API_KEY="TU_API_KEY" \
   -v /var/log/auth.log:/app/auth.log:ro \
   -v "$(pwd)/whitelist.txt:/app/whitelist.txt:ro" \
-  -v "$(pwd)/threat_intel.db:/app/threat_intel.db" \
-  ai-soc --log /app/auth.log --whitelist /app/whitelist.txt
+  -v "$(pwd)/data:/app/data" \
+  ai-soc --log /app/auth.log --whitelist /app/whitelist.txt --db /app/data/threat_intel.db
 ```
 
 Comprueba la imagen con `docker run --rm ai-soc --help`.
@@ -177,7 +183,7 @@ mypy src/ai_soc
 pip-audit -r requirements.txt
 ```
 
-La suite exige una cobertura mínima del 80%. Las pruebas mockean el LLM, la
+La suite exige una cobertura mínima del 90%. Las pruebas mockean el LLM, la
 geolocalización y los comandos de firewall; no necesitan una API key ni
 modificar el firewall real.
 

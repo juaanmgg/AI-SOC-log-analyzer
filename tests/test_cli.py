@@ -99,3 +99,25 @@ def test_cli_main_stops_cleanly_after_shutdown() -> None:
     assert result == 0
     worker_class.return_value.start.assert_called_once_with()
     worker_class.return_value.stop.assert_called_once_with()
+
+
+def test_cli_db_option_defaults_and_is_passed_to_database_manager(tmp_path) -> None:
+    assert cli.build_parser().parse_args(["--log", "auth.log"]).db == "threat_intel.db"
+    db_path = str(tmp_path / "data" / "threats.db")
+    tailer = MagicMock()
+    tailer.follow.side_effect = cli.GracefulShutdown
+    with (
+        patch("ai_soc.cli.setup_logging"),
+        patch("ai_soc.cli.DatabaseManager") as database_class,
+        patch("ai_soc.cli.UfwAdapter"),
+        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
+        patch("ai_soc.cli.GroqThreatDetector"),
+        patch("ai_soc.cli.SOCAnalyzer"),
+        patch("ai_soc.cli.RollbackWorker"),
+        patch("ai_soc.cli.LogTailer", return_value=tailer),
+        patch("ai_soc.cli.install_signal_handlers", return_value={}),
+        patch("ai_soc.cli.restore_signal_handlers"),
+    ):
+        cli.main(["--log", "auth.log", "--groq-key", "k", "--db", db_path])
+
+    database_class.assert_called_once_with(db_path)

@@ -15,6 +15,7 @@ from ai_soc.adapters.firewall import NetshAdapter, UfwAdapter
 from ai_soc.adapters.geo import HTTPXGeoIPAdapter
 from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.common.logging import setup_logging
+from ai_soc.domain.models import SeverityEnum
 from ai_soc.services.analyzer import SOCAnalyzer
 from ai_soc.services.candidates import CandidateSelector
 from ai_soc.services.collector import collect_suspicious_logs
@@ -43,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log", required=True)
     parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
     parser.add_argument("--whitelist", default="whitelist.txt")
+    parser.add_argument(
+        "--db",
+        default="threat_intel.db",
+        help="ruta de la base de datos SQLite (por defecto: threat_intel.db)",
+    )
     parser.add_argument("--ban-time", type=_positive_integer, default=24)
     parser.add_argument("--threshold", type=_positive_integer, default=3)
     parser.add_argument("--window-seconds", type=_positive_integer, default=60)
@@ -51,6 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=_positive_integer,
         default=None,
         help="segundos antes de reenviar una IP ya analizada (por defecto: --window-seconds)",
+    )
+    parser.add_argument(
+        "--min-severity",
+        choices=[severity.value for severity in SeverityEnum],
+        default=SeverityEnum.MEDIA.value,
+        help="severidad mínima para bloquear (por defecto: Media)",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--auto-block", action="store_true")
@@ -115,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.groq_key:
         raise SystemExit("Falta GROQ_API_KEY. Configura la variable de entorno.")
 
-    database = DatabaseManager()
+    database = DatabaseManager(args.db)
     firewall = NetshAdapter() if os.name == "nt" else UfwAdapter()
     geoip = HTTPXGeoIPAdapter()
     detector = GroqThreatDetector(args.groq_key)
@@ -132,8 +144,11 @@ def main(argv: list[str] | None = None) -> int:
         args.ban_time,
         auto_block=args.auto_block,
         dry_run=args.dry_run,
+        min_severity=SeverityEnum(args.min_severity),
     )
-    selector = CandidateSelector(database, args.threshold, resolve_cooldown(args))
+    selector = CandidateSelector(
+        database, args.threshold, resolve_cooldown(args), whitelist=whitelist
+    )
     rollback = RollbackWorker(database, firewall)
     tailer = LogTailer(args.log)
     recent: deque[tuple[float, str]] = deque()
