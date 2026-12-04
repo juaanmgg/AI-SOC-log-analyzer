@@ -3,7 +3,7 @@
 import logging
 import os
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import TextIO
 
@@ -35,8 +35,12 @@ class LogTailer:
         # binario nunca supera el tamaño que tenía el archivo cuando se leyó.
         return file_handle.buffer.tell()
 
-    def follow(self) -> Generator[str, None, None]:
-        """Cede líneas nuevas sin bloquear indefinidamente el proceso."""
+    def follow(self, on_idle: Callable[[], None] | None = None) -> Generator[str, None, None]:
+        """Cede líneas nuevas sin bloquear indefinidamente el proceso.
+
+        ``on_idle`` se invoca antes de cada espera sin datos, para que el consumidor
+        pueda hacer trabajo periódico aunque no lleguen líneas.
+        """
         file_handle: TextIO | None = None
         identity: tuple[int, int] | None = None
         start_at_end = self.path.exists()
@@ -45,6 +49,8 @@ class LogTailer:
                 try:
                     stat = self.path.stat()
                 except FileNotFoundError:
+                    if on_idle is not None:
+                        on_idle()
                     time.sleep(self.poll_interval)
                     continue
 
@@ -74,6 +80,8 @@ class LogTailer:
                     yield line
                     continue
 
+                if on_idle is not None:
+                    on_idle()
                 time.sleep(self.poll_interval)
         finally:
             if file_handle is not None:

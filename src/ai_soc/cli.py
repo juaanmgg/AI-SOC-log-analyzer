@@ -4,8 +4,6 @@ import argparse
 import logging
 import os
 import signal
-import time
-from collections import deque
 from collections.abc import Iterable, Mapping
 from types import FrameType
 from typing import NoReturn, cast
@@ -20,6 +18,7 @@ from ai_soc.services.analyzer import SOCAnalyzer
 from ai_soc.services.candidates import CandidateSelector
 from ai_soc.services.collector import collect_suspicious_logs
 from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
+from ai_soc.services.monitor import WindowMonitor
 from ai_soc.services.rollback import RollbackWorker
 from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.tailer import LogTailer
@@ -28,8 +27,13 @@ from ai_soc.services.whitelist import Whitelist
 LOGGER = logging.getLogger(__name__)
 
 
-class GracefulShutdown(Exception):
-    """Señal interna para salir del bucle principal con código cero."""
+class GracefulShutdown(BaseException):
+    """Señal interna para salir del bucle principal con código cero.
+
+    Hereda de ``BaseException``, como ``KeyboardInterrupt``, para que los
+    ``except Exception`` de los servicios (p. ej. el fallback del LLM) no la
+    traguen si SIGTERM llega mientras se procesa un ciclo.
+    """
 
 
 def _positive_integer(value: str) -> int:
@@ -151,20 +155,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     rollback = RollbackWorker(database, firewall)
     tailer = LogTailer(args.log)
-    recent: deque[tuple[float, str]] = deque()
-    last_analysis = time.monotonic()
+    monitor = WindowMonitor(
+        lambda lines: run_analysis_cycle(lines, selector, analyzer),
+        window_seconds=args.window_seconds,
+    )
     rollback.start()
     previous_handlers = install_signal_handlers(rollback)
     LOGGER.info("Vigilando archivo de logs", extra={"path": args.log})
     try:
-        for line in tailer.follow():
-            now = time.monotonic()
-            recent.append((now, line))
-            while recent and now - recent[0][0] > args.window_seconds:
-                recent.popleft()
-            if now - last_analysis >= 10:
-                run_analysis_cycle((item for _, item in recent), selector, analyzer)
-                last_analysis = now
+        for line in tailer.follow(on_idle=monitor.tick):
+            monitor.add_line(line)
     except (GracefulShutdown, KeyboardInterrupt):
         LOGGER.info("SOC desconectado")
     finally:

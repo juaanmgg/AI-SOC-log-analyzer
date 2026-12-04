@@ -55,7 +55,9 @@ class SOCAnalyzer:
                 "LLM inaccesible o cuota excedida. Activando motor heurístico de contingencia.",
                 extra={"error": str(error)},
             )
-            return self.fallback.analyze(raw_logs)
+        # Fuera del ``except``: si el fallback falla, su traceback no debe arrastrar el
+        # error del LLM, que puede contener la clave API.
+        return self.fallback.analyze(raw_logs)
 
     @staticmethod
     def _evidence_ips(raw_logs: Mapping[str, Sequence[str]]) -> set[IPAddress]:

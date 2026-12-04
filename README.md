@@ -196,6 +196,26 @@ La CLI modular admite logging estructurado:
 python -m ai_soc.cli --log /var/log/auth.log --json-logs --dry-run
 ```
 
+## Prueba E2E en VM
+
+`scripts/e2e_vm.sh` prueba el analizador contra un UFW real en una VM Ubuntu 24.04 con
+[Multipass](https://multipass.run/). Lanza la VM `aisoc-e2e` (o reutiliza la existente),
+monta el repo, instala el paquete en un venv, activa UFW permitiendo antes OpenSSH y
+ejecuta, como root, `python -m ai_soc.cli --auto-block` con `GROQ_API_KEY=invalid` (para
+forzar el fallback heurístico) sobre un `auth.log` sintético:
+
+```bash
+scripts/e2e_vm.sh            # deja la VM para inspeccionarla: multipass shell aisoc-e2e
+scripts/e2e_vm.sh --destroy  # la borra al terminar
+```
+
+Comprueba `ufw prepend` con IPv4 e IPv6, el bloqueo de un ataque SSH (regla en `[1]` y fila
+en la BD), la whitelist, que un usuario SSH con "from 10.0.0.1" no provoque un bloqueo
+de esa IP, la tolerancia a bytes no UTF-8, el rollback por expiración y la salida con
+código 0 ante SIGTERM. Imprime PASS/FAIL por caso y sale con código distinto de 0 si
+alguno falla. Modifica el firewall de la VM: no lo ejecutes contra una máquina que no sea
+desechable.
+
 ## Controles de seguridad implementados
 
 - Las respuestas del LLM se validan antes de poder generar una acción.

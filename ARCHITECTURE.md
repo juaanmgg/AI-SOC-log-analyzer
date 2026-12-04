@@ -36,6 +36,7 @@ src/ai_soc/
     ├── candidates.py
     ├── collector.py
     ├── heuristic.py
+    ├── monitor.py
     ├── rollback.py
     ├── sanitizer.py
     ├── tailer.py
@@ -51,7 +52,8 @@ src/ai_soc/
 - **Servicios** (`src/ai_soc/services`): `SOCAnalyzer` coordina la
   sanitización (`LogSanitizer`), la detección estructurada
   (`GroqThreatDetector`) y `HeuristicFallbackAnalyzer`; `LogTailer` y
-  `RollbackWorker` aíslan los bucles de I/O y rollback. `collector`
+  `RollbackWorker` aíslan los bucles de I/O y rollback. `WindowMonitor`
+  mantiene la ventana deslizante y dispara el análisis también en inactividad, `collector`
   agrupa las líneas sospechosas por IP origen (IPv4/IPv6), `CandidateSelector`
   evita reenviar IPs con bloqueo vigente o en cooldown y `Whitelist` resuelve
   IPs y rangos CIDR exentos.

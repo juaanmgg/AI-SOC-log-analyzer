@@ -90,3 +90,29 @@ def test_waits_for_missing_file_then_reads_it_from_start(tmp_path: Path) -> None
 
     # El archivo no existía al arrancar: todo su contenido es nuevo y no se omite.
     assert lines == ["first\n"]
+
+
+def test_on_idle_is_called_whenever_there_is_no_new_data(tmp_path: Path) -> None:
+    path = tmp_path / "auth.log"
+    path.touch()
+    idle_calls: list[int] = []
+    lines: list[str] = []
+    script = iter([_append(path, b"one\n"), lambda: None])
+
+    def fake_sleep(_seconds: float) -> None:
+        action = next(script, None)
+        if action is None:
+            raise _Stop
+        action()
+
+    with patch("ai_soc.services.tailer.time.sleep", side_effect=fake_sleep):
+        try:
+            for line in LogTailer(path, poll_interval=0.01).follow(
+                on_idle=lambda: idle_calls.append(len(lines))
+            ):
+                lines.append(line)
+        except _Stop:
+            pass
+
+    assert lines == ["one\n"]
+    assert idle_calls == [0, 1, 1]  # antes de cada espera sin datos
