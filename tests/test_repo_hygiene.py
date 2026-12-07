@@ -7,8 +7,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 CI_BADGE = (
-    "[![CI](https://github.com/juaanmgg/AI-SOC-log-analyzer/actions/workflows/ci.yml/badge.svg)]"
-    "(https://github.com/juaanmgg/AI-SOC-log-analyzer/actions/workflows/ci.yml)"
+    "[![CI](https://github.com/juaanmgg/hawksift/actions/workflows/ci.yml/badge.svg)]"
+    "(https://github.com/juaanmgg/hawksift/actions/workflows/ci.yml)"
 )
 
 

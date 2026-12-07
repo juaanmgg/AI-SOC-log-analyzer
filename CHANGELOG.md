@@ -23,6 +23,9 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   `pip uninstall -y ai-soc-log-analyzer && pip install -e .`. Si importabas el paquete,
   cambia `ai_soc` por `hawksift`. La imagen Docker de ejemplo pasa a llamarse `hawksift`;
   sus argumentos no cambian. La base de datos y la whitelist siguen siendo compatibles.
+- El repositorio de GitHub pasa a ser `juaanmgg/hawksift` (GitHub redirige el nombre
+  antiguo). Si tienes un clon, actualiza el remoto:
+  `git remote set-url origin https://github.com/juaanmgg/hawksift.git`.
 
 ## [0.3.0]
 
