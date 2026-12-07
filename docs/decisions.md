@@ -6,6 +6,7 @@ la antigua.
 
 | Cuándo | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-07 | `evaluate` mide reproduciendo los logs por el pipeline real con `--auto-block` simulado: una IP cuenta como detectada si se habría bloqueado. El baseline de la CI es el del motor heurístico (sin red ni claves). | Medir lo que el usuario vive de verdad, no una pieza aislada; y que la CI sea determinista. |
 | 2026-12-07 | La CLI usa subcomandos (`watch`, `generate` y, en la v0.3, `evaluate`); sin subcomando sigue vigilando con `--log` como antes. | Escala a comandos nuevos sin romper a nadie. Plan v0.3 aprobado por Juan. |
 | 2026-12-07 | Un único adaptador LLM compatible con la API de OpenAI (httpx, esquema JSON) cubre Groq, Ollama, OpenRouter, LM Studio, vLLM y similares; `evaluate` compara varios modelos a la vez. Groq sigue por defecto en la v0.3. | Juan quiere poder usar varios modelos y que el recomendado lo elijan las cifras, no la costumbre. |
 | 2026-12-07 | El banco de pruebas mide por IP (por incidente cuando existan) y la CI falla si alguna cifra empeora respecto al baseline. | Medir ya con lo que hay; una métrica que no falla no la mira nadie. |
