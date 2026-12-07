@@ -6,8 +6,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.adapters.firewall.base import FirewallAdapter
 from ai_soc.adapters.geo import GeoIPProvider
-from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.domain.models import SeverityEnum, ThreatReport
+from ai_soc.domain.ports import ThreatDetector
 from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
 from ai_soc.services.sanitizer import LogSanitizer
 from ai_soc.services.whitelist import IPAddress, Whitelist, normalize_ip
@@ -16,11 +16,14 @@ LOGGER = logging.getLogger(__name__)
 
 
 class SOCAnalyzer:
-    """Analiza evidencia con LLM y activa fallback ante fallos de inferencia."""
+    """Analiza evidencia con LLM y activa fallback ante fallos de inferencia.
+
+    Con ``detector=None`` no hay LLM: se usa directamente el motor heurístico.
+    """
 
     def __init__(
         self,
-        detector: GroqThreatDetector,
+        detector: ThreatDetector | None,
         fallback: HeuristicFallbackAnalyzer,
         sanitizer: LogSanitizer,
         database: DatabaseManager,
@@ -46,6 +49,8 @@ class SOCAnalyzer:
 
     def analyze(self, raw_logs: Mapping[str, Sequence[str]]) -> ThreatReport:
         """Sanitiza, agrega y clasifica logs con fallback resiliente."""
+        if self.detector is None:
+            return self.fallback.analyze(raw_logs)
         safe_logs = {ip: list(lines) for ip, lines in raw_logs.items()}
         evidence = self.sanitizer.wrap_untrusted_content(safe_logs)
         try:

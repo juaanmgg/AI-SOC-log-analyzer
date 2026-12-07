@@ -1,0 +1,264 @@
+"""Evaluación del banco de pruebas: reproducción, métricas, baseline y subcomando."""
+
+import ipaddress
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from ai_soc import cli
+from ai_soc.bench import generate_dataset, write_dataset
+from ai_soc.bench.evaluation import (
+    OfflineGeoIP,
+    RecordingFirewall,
+    ReplaySettings,
+    compare_with_baseline,
+    evaluate,
+    format_report,
+    load_dataset,
+    replay,
+    score,
+)
+from ai_soc.bench.generator import Label, LogEvent
+from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from ai_soc.services.analyzer import SOCAnalyzer
+from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
+from ai_soc.services.sanitizer import LogSanitizer
+
+ROOT = Path(__file__).resolve().parents[1]
+START = datetime(2026, 1, 5, tzinfo=timezone.utc)
+ATTACKER = "203.0.113.9"
+OTHER = "198.51.100.7"
+
+
+def _burst(ip: str, count: int, start: datetime = START, gap: int = 2) -> list[LogEvent]:
+    return [
+        LogEvent(
+            start + timedelta(seconds=index * gap),
+            "auth",
+            f"Jan  5 00:00:00 srv01 sshd[1]: Failed password for root from {ip} port 4000 ssh2",
+        )
+        for index in range(count)
+    ]
+
+
+class FixedDetector:
+    def __init__(self, threats: list[tuple[str, SeverityEnum]]) -> None:
+        self.threats = threats
+
+    def analyze(self, evidence: str) -> ThreatReport:
+        return ThreatReport(
+            amenazas=[
+                ThreatItem(ip=ipaddress.ip_address(ip), tipo="Prueba", severidad=severity)
+                for ip, severity in self.threats
+            ]
+        )
+
+
+def test_burst_followed_by_silence_is_detected_by_idle_ticks() -> None:
+    outcome = replay(_burst(ATTACKER, 5), None)
+
+    assert outcome.blocked == {ATTACKER}
+    assert outcome.analysis_cycles == 1
+    assert outcome.detector_calls == 0
+
+
+def test_spread_out_attempts_stay_below_the_window_threshold() -> None:
+    outcome = replay(_burst(ATTACKER, 10, gap=300), None)
+
+    assert outcome.blocked == frozenset()
+
+
+def test_whitelisted_ip_is_never_blocked() -> None:
+    outcome = replay(_burst(ATTACKER, 5), None, ReplaySettings(whitelist=("203.0.113.0/24",)))
+
+    assert outcome.blocked == frozenset()
+
+
+def test_detector_decides_and_is_called_once_per_cycle() -> None:
+    events = sorted(_burst(ATTACKER, 5) + _burst(OTHER, 5))
+    detector = FixedDetector([(ATTACKER, SeverityEnum.ALTA), ("192.0.2.1", SeverityEnum.ALTA)])
+
+    outcome = replay(events, detector)
+
+    assert outcome.blocked == {ATTACKER}  # OTHER no se señala y 192.0.2.1 no está en la evidencia
+    assert outcome.detector_calls == outcome.analysis_cycles >= 1
+
+
+def test_min_severity_filters_low_findings() -> None:
+    detector = FixedDetector([(ATTACKER, SeverityEnum.BAJA)])
+
+    assert replay(_burst(ATTACKER, 5), detector).blocked == frozenset()
+    settings = ReplaySettings(min_severity=SeverityEnum.BAJA)
+    assert replay(_burst(ATTACKER, 5), detector, settings).blocked == {ATTACKER}
+
+
+def test_empty_replay() -> None:
+    assert replay([], None).blocked == frozenset()
+
+
+def test_analyzer_without_detector_goes_straight_to_heuristics() -> None:
+    fallback = MagicMock(spec=HeuristicFallbackAnalyzer)
+    fallback.analyze.return_value = ThreatReport(amenazas=[])
+    analyzer = SOCAnalyzer(
+        None, fallback, LogSanitizer(), MagicMock(), MagicMock(), MagicMock(), set(), 1
+    )
+
+    analyzer.analyze({ATTACKER: ["Failed password"]})
+
+    fallback.analyze.assert_called_once_with({ATTACKER: ["Failed password"]})
+
+
+def test_score_counts_per_ip_and_per_scenario() -> None:
+    labels = [
+        Label("192.0.2.1", "ataque", True, "SSH"),
+        Label("192.0.2.2", "ataque", True, "SSH"),
+        Label("192.0.2.3", "normal", False),
+        Label("192.0.2.4", "normal", False),
+    ]
+
+    result = score(labels, {"192.0.2.1", "192.0.2.3"}, "x")
+
+    assert (result.true_positives, result.false_positives) == (1, 1)
+    assert (result.false_negatives, result.true_negatives) == (1, 1)
+    assert result.precision == result.recall == result.f1 == 0.5
+    assert result.false_positive_rate == 0.5
+    assert result.false_positive_ips == ["192.0.2.3"]
+    assert [(s.scenario, s.flagged) for s in result.scenarios] == [("ataque", 1), ("normal", 1)]
+
+
+def test_score_edge_cases() -> None:
+    empty = score([], set())
+    assert (empty.precision, empty.recall, empty.false_positive_rate) == (1.0, 1.0, 0.0)
+    missed = score([Label("192.0.2.1", "ataque", True, "SSH")], set())
+    assert (missed.precision, missed.recall, missed.f1) == (1.0, 0.0, 0.0)
+
+
+def test_report_shows_metrics_and_false_positives() -> None:
+    labels = [Label("192.0.2.1", "ataque", True, "SSH"), Label("192.0.2.3", "normal", False)]
+
+    report = format_report(score(labels, {"192.0.2.1", "192.0.2.3"}, "heuristic"))
+
+    assert "Precisión" in report
+    assert "Falsos positivos: 192.0.2.3" in report
+    assert "legítima" in report
+
+
+def _summary(**overrides: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "precision": 0.5,
+        "recall": 0.5,
+        "false_positives": 2,
+        "scenarios": {
+            "ataque": {"malicious": True, "flagged": 3},
+            "normal": {"malicious": False, "flagged": 1},
+        },
+    }
+    base.update(overrides)
+    return base
+
+
+def test_baseline_comparison() -> None:
+    baseline = _summary()
+
+    assert compare_with_baseline(_summary(), baseline) == []
+    assert compare_with_baseline(_summary(precision=0.6, false_positives=1), baseline) == []
+    regressions = compare_with_baseline(
+        _summary(
+            precision=0.4,
+            recall=0.3,
+            false_positives=3,
+            scenarios={"ataque": {"malicious": True, "flagged": 2}},
+        ),
+        baseline,
+    )
+    assert len(regressions) == 5
+    assert any("ya no aparece" in item for item in regressions)
+    worse_benign = _summary(
+        scenarios={
+            "ataque": {"malicious": True, "flagged": 3},
+            "normal": {"malicious": False, "flagged": 2},
+        }
+    )
+    assert compare_with_baseline(worse_benign, baseline) == ["escenario normal: 1 → 2 señaladas"]
+
+
+def test_committed_baseline_matches_current_detection() -> None:
+    """Lo mismo que comprueba la CI: el baseline del repo refleja la detección actual."""
+    baseline = json.loads((ROOT / "bench" / "baseline.json").read_text(encoding="utf-8"))
+
+    result = evaluate(generate_dataset(seed=42, hours=6), None, "heuristic").to_dict()
+
+    assert compare_with_baseline(result, baseline) == []
+
+
+def test_load_dataset_round_trip(tmp_path: Path) -> None:
+    dataset = generate_dataset(seed=11, hours=1)
+    write_dataset(dataset, tmp_path)
+
+    loaded = load_dataset(tmp_path)
+
+    assert loaded.events == dataset.events
+    assert loaded.labels == dataset.labels
+    assert (loaded.seed, loaded.start, loaded.duration) == (11, dataset.start, dataset.duration)
+
+
+@pytest.mark.parametrize("source", ["auth", "access"])
+def test_load_dataset_reports_unparseable_lines(tmp_path: Path, source: str) -> None:
+    write_dataset(generate_dataset(seed=1, hours=1), tmp_path)
+    (tmp_path / f"{source}.log").write_text("línea sin fecha\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=rf"{source}\.log:1"):
+        load_dataset(tmp_path)
+
+
+def test_recording_firewall_and_offline_geoip_have_no_side_effects() -> None:
+    firewall = RecordingFirewall()
+
+    assert firewall.block_ip(ATTACKER) and firewall.unblock_ip(ATTACKER)
+    assert firewall.blocked == [ATTACKER]
+    assert OfflineGeoIP().get_country(ATTACKER) == "Desconocido"
+
+
+def test_cli_evaluate_text_json_and_write_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    baseline = tmp_path / "baseline.json"
+
+    assert cli.main(["evaluate", "--hours", "1", "--write-baseline", str(baseline)]) == 0
+    assert "Precisión" in capsys.readouterr().out
+    assert cli.main(["evaluate", "--hours", "1", "--json", "--baseline", str(baseline)]) == 0
+    assert json.loads(capsys.readouterr().out) == json.loads(baseline.read_text("utf-8"))
+
+
+def test_cli_evaluate_fails_on_regression(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "data"
+    write_dataset(generate_dataset(seed=42, hours=1), data)
+    baseline = tmp_path / "baseline.json"
+    cli.main(["evaluate", "--dataset", str(data), "--write-baseline", str(baseline)])
+    summary = json.loads(baseline.read_text("utf-8"))
+    summary["recall"] = 1.0
+    baseline.write_text(json.dumps(summary), encoding="utf-8")
+
+    assert cli.main(["evaluate", "--dataset", str(data), "--baseline", str(baseline)]) == 1
+    assert "Regresión respecto al baseline" in capsys.readouterr().err
+
+
+def test_cli_evaluate_with_groq_requires_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="Falta GROQ_API_KEY"):
+        cli.main(["evaluate", "--llm", "groq", "--groq-key", ""])
+
+
+def test_cli_evaluate_with_groq_uses_the_detector(capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("ai_soc.cli.GroqThreatDetector") as detector_class:
+        detector_class.return_value.analyze.return_value = ThreatReport(amenazas=[])
+        assert cli.main(["evaluate", "--hours", "1", "--llm", "groq", "--groq-key", "k"]) == 0
+
+    detector_class.assert_called_once_with("k")
+    assert detector_class.return_value.analyze.called
+    assert "«groq»" in capsys.readouterr().out

@@ -18,6 +18,15 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   python -m ai_soc.cli generate --out bench-data --seed 42 --hours 6
   ```
 
+- Subcomando `evaluate`: reproduce un conjunto etiquetado por el mismo pipeline que la
+  vigilancia (con reloj simulado, sin firewall ni red) y da precisión, recall, falsos
+  positivos y su detalle por escenario. Con `--baseline` devuelve código 1 si alguna cifra
+  empeora; la CI lo ejecuta en cada PR contra `bench/baseline.json`.
+
+  ```bash
+  python -m ai_soc.cli evaluate --seed 42 --baseline bench/baseline.json
+  ```
+
 - La vigilancia también se puede invocar como `python -m ai_soc.cli watch --log ...`; sin
   subcomando funciona igual que antes.
 

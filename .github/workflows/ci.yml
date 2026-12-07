@@ -37,6 +37,10 @@ jobs:
       run: |
         pytest
 
+    - name: Benchmark regression (synthetic scenarios, heuristic engine)
+      run: |
+        python -m ai_soc.cli evaluate --seed 42 --hours 6 --baseline bench/baseline.json
+
     - name: Type check with Mypy
       run: |
         mypy src/ai_soc

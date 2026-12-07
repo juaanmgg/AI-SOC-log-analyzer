@@ -1,6 +1,7 @@
 """Punto de entrada CLI del analizador modular."""
 
 import argparse
+import json
 import logging
 import os
 import signal
@@ -14,8 +15,16 @@ from ai_soc.adapters.firewall import NetshAdapter, UfwAdapter
 from ai_soc.adapters.geo import HTTPXGeoIPAdapter
 from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.bench import generate_dataset, write_dataset
+from ai_soc.bench.evaluation import (
+    ReplaySettings,
+    compare_with_baseline,
+    evaluate,
+    format_report,
+    load_dataset,
+)
 from ai_soc.common.logging import setup_logging
 from ai_soc.domain.models import SeverityEnum
+from ai_soc.domain.ports import ThreatDetector
 from ai_soc.services.analyzer import SOCAnalyzer
 from ai_soc.services.candidates import CandidateSelector
 from ai_soc.services.collector import collect_suspicious_logs
@@ -54,8 +63,8 @@ def _positive_float(value: str) -> float:
 
 SUBCOMMANDS_EPILOG = (
     "Otros subcomandos: 'generate' crea escenarios sintéticos etiquetados para el banco "
-    "de pruebas (python -m ai_soc.cli generate --help). Sin subcomando, o con 'watch', "
-    "se vigila el log indicado con --log."
+    "de pruebas y 'evaluate' mide la detección sobre ellos (python -m ai_soc.cli "
+    "<subcomando> --help). Sin subcomando, o con 'watch', se vigila el log indicado con --log."
 )
 
 
@@ -177,11 +186,89 @@ def generate_main(argv: list[str]) -> int:
     return 0
 
 
+def build_evaluate_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m ai_soc.cli evaluate",
+        description=(
+            "Reproduce un conjunto etiquetado por el mismo pipeline que la vigilancia, sin "
+            "firewall ni red, y calcula precisión, recall y falsos positivos por IP."
+        ),
+    )
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--dataset", help="directorio escrito con 'generate'")
+    source.add_argument(
+        "--seed", type=int, default=42, help="sin --dataset, genera uno con esta semilla"
+    )
+    parser.add_argument("--hours", type=_positive_float, default=6.0)
+    parser.add_argument(
+        "--llm",
+        choices=["heuristic", "groq"],
+        default="heuristic",
+        help="analizador a evaluar (por defecto: heuristic, sin red)",
+    )
+    parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
+    parser.add_argument("--threshold", type=_positive_integer, default=3)
+    parser.add_argument("--window-seconds", type=_positive_integer, default=60)
+    parser.add_argument("--cooldown-seconds", type=_positive_integer, default=None)
+    parser.add_argument(
+        "--min-severity",
+        choices=[severity.value for severity in SeverityEnum],
+        default=SeverityEnum.MEDIA.value,
+    )
+    parser.add_argument("--json", action="store_true", help="salida en JSON")
+    parser.add_argument(
+        "--baseline", help="falla (código 1) si alguna cifra empeora respecto a este JSON"
+    )
+    parser.add_argument("--write-baseline", help="guarda el resultado como nuevo baseline")
+    return parser
+
+
+def _evaluation_detector(args: argparse.Namespace) -> ThreatDetector | None:
+    if args.llm == "heuristic":
+        return None
+    if not args.groq_key:
+        raise SystemExit("Falta GROQ_API_KEY. Configura la variable de entorno.")
+    return GroqThreatDetector(args.groq_key)
+
+
+def evaluate_main(argv: list[str]) -> int:
+    """Subcomando ``evaluate``: mide la detección y la compara con un baseline."""
+    args = build_evaluate_parser().parse_args(argv)
+    dataset = (
+        load_dataset(args.dataset)
+        if args.dataset
+        else generate_dataset(seed=args.seed, hours=args.hours)
+    )
+    settings = ReplaySettings(
+        threshold=args.threshold,
+        window_seconds=args.window_seconds,
+        cooldown_seconds=args.cooldown_seconds,
+        min_severity=SeverityEnum(args.min_severity),
+    )
+    result = evaluate(dataset, _evaluation_detector(args), args.llm, settings)
+    summary = result.to_dict()
+    print(json.dumps(summary, indent=2, ensure_ascii=False) if args.json else format_report(result))
+    if args.write_baseline:
+        with open(args.write_baseline, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
+    if args.baseline:
+        with open(args.baseline, encoding="utf-8") as handle:
+            regressions = compare_with_baseline(summary, json.load(handle))
+        if regressions:
+            print("\nRegresión respecto al baseline:", file=sys.stderr)
+            for regression in regressions:
+                print(f"  - {regression}", file=sys.stderr)
+            return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Despacha subcomandos; sin subcomando se mantiene la vigilancia de siempre."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments[:1] == ["generate"]:
         return generate_main(arguments[1:])
+    if arguments[:1] == ["evaluate"]:
+        return evaluate_main(arguments[1:])
     if arguments[:1] == ["watch"]:
         arguments = arguments[1:]
     return watch_main(arguments)

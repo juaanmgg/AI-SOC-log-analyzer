@@ -210,6 +210,41 @@ maliciosa y el tipo esperado) y `meta.json`. Escenarios: tráfico SSH y web norm
 que falla varias contraseñas antes de entrar, visitante con enlaces rotos, fuerza bruta
 rápida y lenta, ataque distribuido y escaneo web.
 
+### Evaluar la detección
+
+`evaluate` reproduce un conjunto por el mismo pipeline que la vigilancia, con un reloj
+simulado y sin tocar el firewall ni la red, y compara lo que se habría bloqueado con las
+etiquetas:
+
+```bash
+python -m ai_soc.cli evaluate --seed 42                 # genera el conjunto en memoria
+python -m ai_soc.cli evaluate --dataset bench-data      # o usa uno escrito con generate
+python -m ai_soc.cli evaluate --llm groq                # evalúa el LLM (necesita GROQ_API_KEY)
+```
+
+Cifras actuales del motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
+
+| Escenario | Tipo | IPs | Señaladas |
+| --- | --- | --- | --- |
+| Fuerza bruta rápida | maliciosa | 2 | 2 |
+| Escaneo web | maliciosa | 2 | 2 |
+| Fuerza bruta lenta | maliciosa | 2 | 0 |
+| Ataque distribuido | maliciosa | 40 | 0 |
+| Usuario que se equivoca de contraseña | legítima | 2 | 2 |
+| Visitante con enlaces rotos | legítima | 1 | 1 |
+| SSH y web normales | legítima | 31 | 0 |
+
+Precisión 57 %, recall 9 %, 3 falsos positivos. El análisis por ventana de 60 s no ve los
+ataques lentos ni los distribuidos, y confunde a usuarios legítimos con atacantes: es el
+punto de partida que la v0.4 tiene que mejorar.
+
+La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra empeora. Si
+un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:
+
+```bash
+python -m ai_soc.cli evaluate --seed 42 --write-baseline bench/baseline.json
+```
+
 ## Prueba E2E en VM
 
 `scripts/e2e_vm.sh` prueba el analizador contra un UFW real en una VM Ubuntu 24.04 con

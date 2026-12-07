@@ -371,8 +371,10 @@ def generate_dataset(
     dataset = Dataset(seed=seed, start=start, duration=duration)
 
     def emit(when: datetime, source: Source, line: str) -> None:
+        # Los logs solo guardan segundos: así el conjunto en memoria y el leído de disco
+        # se reproducen igual.
         if when < ctx.end:
-            dataset.events.append(LogEvent(when, source, line))
+            dataset.events.append(LogEvent(when.replace(microsecond=0), source, line))
 
     for name in names:
         dataset.labels.extend(SCENARIOS[name](ctx, emit))

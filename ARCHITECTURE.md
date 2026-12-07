@@ -24,7 +24,7 @@ flowchart LR
 ```text
 src/ai_soc/
 ├── cli.py
-├── bench/generator.py
+├── bench/{generator,evaluation}.py
 ├── domain/models.py
 ├── adapters/
 │   ├── database.py
@@ -60,8 +60,11 @@ src/ai_soc/
   IPs y rangos CIDR exentos.
 - **GeoIP** (`src/ai_soc/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,
   timeout, reintentos y caché con TTL.
-- **Banco de pruebas** (`src/ai_soc/bench`): genera escenarios sintéticos etiquetados
-  y reproducibles para medir la detección; no depende de adaptadores.
+- **Banco de pruebas** (`src/ai_soc/bench`): `generator` crea escenarios sintéticos
+  etiquetados y reproducibles; `evaluation` los reproduce por el pipeline real (reloj
+  simulado, firewall que solo anota, SQLite temporal, GeoIP sin red) y calcula las métricas.
+- **Puertos** (`src/ai_soc/domain/ports.py`): `ThreatDetector` es el contrato de cualquier
+  LLM; `SOCAnalyzer` acepta `None` para usar solo el motor heurístico.
 - **CLI** (`src/ai_soc/cli.py`): compone los adaptadores y servicios y ejecuta
   el bucle de vigilancia.
 
