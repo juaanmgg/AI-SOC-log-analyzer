@@ -56,7 +56,9 @@ La separación entre recolección, análisis y ejecución mantiene el flujo fác
 ## Requisitos
 
 - Python 3.10 o superior.
-- Una clave `GROQ_API_KEY`.
+- Un analizador: una clave `GROQ_API_KEY` (opción por defecto), un servidor local
+  compatible con OpenAI como [Ollama](https://ollama.com) o LM Studio, u otro proveedor
+  (ver [Elegir el LLM](#elegir-el-llm)). Con `--llm heuristic` no hace falta ninguno.
 - Permisos suficientes para modificar el firewall.
 
 ---
@@ -253,7 +255,7 @@ Con varios `--llm` se evalúan todos sobre el mismo conjunto y se añade una tab
 comparativa. La columna de fallos cuenta los ciclos en los que el LLM no respondió bien y
 decidió el motor heurístico: si no es cero, esas cifras no son solo del LLM.
 
-Cifras actuales del motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
+Cifras de la v0.3.0 con el motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
 
 | Escenario | Tipo | IPs | Señaladas |
 | --- | --- | --- | --- |
@@ -268,6 +270,19 @@ Cifras actuales del motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son
 Precisión 57 %, recall 9 %, 3 falsos positivos. El análisis por ventana de 60 s no ve los
 ataques lentos ni los distribuidos, y confunde a usuarios legítimos con atacantes: es el
 punto de partida que la v0.4 tiene que mejorar.
+
+Con un LLM local sobre el mismo conjunto (MacBook Air de 8 GB, LM Studio,
+`qwen3-4b-instruct-2507-mlx`, MLX 4-bit, unos 5 s por llamada):
+
+| Analizador | Precisión | Recall | F1 | Falsos positivos | Llamadas al LLM | Fallos |
+| --- | --- | --- | --- | --- | --- | --- |
+| `heuristic` | 57,1 % | 8,7 % | 15,1 % | 3 | 0 | 0 |
+| `lmstudio:qwen3-4b-instruct-2507-mlx` | 100 % | 8,7 % | 16,0 % | 0 | 11 | 0 |
+
+El LLM elimina los tres falsos positivos (usuario que se equivoca de contraseña y visitante
+con enlaces rotos) sin perder ningún ataque, pero no detecta más: los ataques lentos y
+distribuidos nunca llegan a él porque el selector por ventana no los envía. Las cifras con
+Groq quedan para la siguiente versión.
 
 La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra empeora. Si
 un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:

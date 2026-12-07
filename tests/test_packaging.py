@@ -69,11 +69,18 @@ def test_unused_legacy_dependencies_are_dropped() -> None:
     assert "langchain-groq" in dependencies
 
 
-def test_version_is_0_2_0_and_changelog_documents_breaking_change() -> None:
+def test_version_is_0_3_0_and_has_its_changelog_section() -> None:
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
-    assert re.search(r'^version = "0\.2\.0"$', pyproject, re.MULTILINE)
+    assert re.search(r'^version = "0\.3\.0"$', pyproject, re.MULTILINE)
+    assert "## [0.3.0]" in changelog
+    assert "## [Sin publicar]" not in changelog
+
+
+def test_changelog_keeps_the_0_2_0_breaking_change() -> None:
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
     assert "## [0.2.0]" in changelog
     assert "soc_agent.py" in changelog
     assert "python -m ai_soc.cli" in changelog
