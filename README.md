@@ -271,6 +271,19 @@ Precisión 57 %, recall 9 %, 3 falsos positivos. El análisis por ventana de 60 
 ataques lentos ni los distribuidos, y confunde a usuarios legítimos con atacantes: es el
 punto de partida que la v0.4 tiene que mejorar.
 
+Con un LLM local sobre el mismo conjunto (MacBook Air de 8 GB, LM Studio,
+`qwen3-4b-instruct-2507-mlx`, MLX 4-bit, unos 5 s por llamada):
+
+| Analizador | Precisión | Recall | F1 | Falsos positivos | Llamadas al LLM | Fallos |
+| --- | --- | --- | --- | --- | --- | --- |
+| `heuristic` | 57,1 % | 8,7 % | 15,1 % | 3 | 0 | 0 |
+| `lmstudio:qwen3-4b-instruct-2507-mlx` | 100 % | 8,7 % | 16,0 % | 0 | 11 | 0 |
+
+El LLM elimina los tres falsos positivos (usuario que se equivoca de contraseña y visitante
+con enlaces rotos) sin perder ningún ataque, pero no detecta más: los ataques lentos y
+distribuidos nunca llegan a él porque el selector por ventana no los envía. Las cifras con
+Groq quedan para la siguiente versión.
+
 La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra empeora. Si
 un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:
 
