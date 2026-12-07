@@ -4,7 +4,7 @@ Todos los cambios relevantes del proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [0.3.0]
 
 ### Añadido
 
@@ -39,9 +39,13 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   python -m ai_soc.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
   ```
 
-- `GROQ_API_KEY` solo es obligatoria con `--llm groq`.
 - La vigilancia también se puede invocar como `python -m ai_soc.cli watch --log ...`; sin
   subcomando funciona igual que antes.
+
+### Cambiado
+
+- `GROQ_API_KEY` solo es obligatoria con `--llm groq` (el valor por defecto); con
+  `--llm heuristic` o un proveedor local no hace falta.
 
 ## [0.2.0]
 

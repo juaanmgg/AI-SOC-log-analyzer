@@ -56,7 +56,9 @@ La separación entre recolección, análisis y ejecución mantiene el flujo fác
 ## Requisitos
 
 - Python 3.10 o superior.
-- Una clave `GROQ_API_KEY`.
+- Un analizador: una clave `GROQ_API_KEY` (opción por defecto), un servidor local
+  compatible con OpenAI como [Ollama](https://ollama.com) o LM Studio, u otro proveedor
+  (ver [Elegir el LLM](#elegir-el-llm)). Con `--llm heuristic` no hace falta ninguno.
 - Permisos suficientes para modificar el firewall.
 
 ---
@@ -253,7 +255,7 @@ Con varios `--llm` se evalúan todos sobre el mismo conjunto y se añade una tab
 comparativa. La columna de fallos cuenta los ciclos en los que el LLM no respondió bien y
 decidió el motor heurístico: si no es cero, esas cifras no son solo del LLM.
 
-Cifras actuales del motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
+Cifras de la v0.3.0 con el motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
 
 | Escenario | Tipo | IPs | Señaladas |
 | --- | --- | --- | --- |
