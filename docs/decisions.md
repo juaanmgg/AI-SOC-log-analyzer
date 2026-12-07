@@ -6,6 +6,10 @@ la antigua.
 
 | Cuándo | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-07 | La CLI usa subcomandos (`watch`, `generate` y, en la v0.3, `evaluate`); sin subcomando sigue vigilando con `--log` como antes. | Escala a comandos nuevos sin romper a nadie. Plan v0.3 aprobado por Juan. |
+| 2026-12-07 | Un único adaptador LLM compatible con la API de OpenAI (httpx, esquema JSON) cubre Groq, Ollama, OpenRouter, LM Studio, vLLM y similares; `evaluate` compara varios modelos a la vez. Groq sigue por defecto en la v0.3. | Juan quiere poder usar varios modelos y que el recomendado lo elijan las cifras, no la costumbre. |
+| 2026-12-07 | El banco de pruebas mide por IP (por incidente cuando existan) y la CI falla si alguna cifra empeora respecto al baseline. | Medir ya con lo que hay; una métrica que no falla no la mira nadie. |
+| 2026-12-07 | El generador sintético solo usa rangos de documentación (RFC 5737 y RFC 3849) e incluye trampas de falsos positivos etiquetadas como legítimas. | Nada del repo apunta a máquinas reales, y los falsos positivos son lo que hace perder la confianza en la herramienta. |
 | 2026-12-04 | El producto trabaja **encima** de fail2ban y CrowdSec (incidentes, explicación, lo que sus reglas no ven), no compite con ellos en bloquear. | Ellos ya bloquean bien, gratis y con comunidad; el hueco es explicar y detectar lo que las reglas fijas no ven. Brief de producto del 2026-12-04. |
 | 2026-12-04 | Antes de cambiar la detección, se mide: banco de pruebas sintético en el repo, datasets públicos etiquetados (AIT-LDS v2, Loghub OpenSSH) y un honeypot nuevo. | Sin cifras, cada cambio en el análisis es a ojo. El honeypot anterior ya no está activo. |
 | 2026-12-04 | Los datasets con licencia no comercial (AIT-LDS v2, CC BY-NC-SA 4.0) solo se usan para evaluar; nunca se copian al repo ni a la imagen. | Mantener el proyecto MIT y la puerta abierta a un plan de pago. |

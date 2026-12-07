@@ -196,6 +196,20 @@ La CLI modular admite logging estructurado:
 python -m ai_soc.cli --log /var/log/auth.log --json-logs --dry-run
 ```
 
+## Banco de pruebas
+
+`generate` crea logs sintéticos etiquetados para medir la detección sin tocar un servidor
+real. Con la misma semilla produce los mismos ficheros:
+
+```bash
+python -m ai_soc.cli generate --out bench-data --seed 42 --hours 6
+```
+
+Escribe `auth.log`, `access.log`, `labels.jsonl` (una línea por IP: escenario, si es
+maliciosa y el tipo esperado) y `meta.json`. Escenarios: tráfico SSH y web normal, usuario
+que falla varias contraseñas antes de entrar, visitante con enlaces rotos, fuerza bruta
+rápida y lenta, ataque distribuido y escaneo web.
+
 ## Prueba E2E en VM
 
 `scripts/e2e_vm.sh` prueba el analizador contra un UFW real en una VM Ubuntu 24.04 con
