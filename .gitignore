@@ -21,3 +21,6 @@ whitelist.txt
 # Entornos virtuales
 venv/
 .venv/
+
+# Banco de pruebas generado en local
+bench-data/

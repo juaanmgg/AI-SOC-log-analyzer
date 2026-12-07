@@ -4,6 +4,7 @@ import argparse
 import logging
 import os
 import signal
+import sys
 from collections.abc import Iterable, Mapping
 from types import FrameType
 from typing import NoReturn, cast
@@ -12,6 +13,7 @@ from ai_soc.adapters.database import DatabaseManager
 from ai_soc.adapters.firewall import NetshAdapter, UfwAdapter
 from ai_soc.adapters.geo import HTTPXGeoIPAdapter
 from ai_soc.adapters.llm import GroqThreatDetector
+from ai_soc.bench import generate_dataset, write_dataset
 from ai_soc.common.logging import setup_logging
 from ai_soc.domain.models import SeverityEnum
 from ai_soc.services.analyzer import SOCAnalyzer
@@ -43,8 +45,26 @@ def _positive_integer(value: str) -> int:
     return number
 
 
+def _positive_float(value: str) -> float:
+    number = float(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("debe ser un número positivo")
+    return number
+
+
+SUBCOMMANDS_EPILOG = (
+    "Otros subcomandos: 'generate' crea escenarios sintéticos etiquetados para el banco "
+    "de pruebas (python -m ai_soc.cli generate --help). Sin subcomando, o con 'watch', "
+    "se vigila el log indicado con --log."
+)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="SOC Log Analyzer modular")
+    parser = argparse.ArgumentParser(
+        prog="python -m ai_soc.cli",
+        description="SOC Log Analyzer modular",
+        epilog=SUBCOMMANDS_EPILOG,
+    )
     parser.add_argument("--log", required=True)
     parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
     parser.add_argument("--whitelist", default="whitelist.txt")
@@ -125,7 +145,50 @@ def restore_signal_handlers(previous: dict[signal.Signals, signal.Handlers]) -> 
         signal.signal(signum, handler)
 
 
+def build_generate_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m ai_soc.cli generate",
+        description=(
+            "Genera auth.log, access.log y sus etiquetas (labels.jsonl) con escenarios "
+            "sintéticos reproducibles: misma semilla, mismos ficheros."
+        ),
+    )
+    parser.add_argument("--out", required=True, help="directorio de salida")
+    parser.add_argument("--seed", type=int, default=42, help="semilla (por defecto: 42)")
+    parser.add_argument(
+        "--hours",
+        type=_positive_float,
+        default=6.0,
+        help="duración simulada en horas (por defecto: 6)",
+    )
+    return parser
+
+
+def generate_main(argv: list[str]) -> int:
+    """Subcomando ``generate``: escribe un conjunto sintético etiquetado."""
+    args = build_generate_parser().parse_args(argv)
+    dataset = generate_dataset(seed=args.seed, hours=args.hours)
+    paths = write_dataset(dataset, args.out)
+    malicious = sum(label.malicious for label in dataset.labels)
+    print(
+        f"Generadas {len(dataset.events)} líneas y {len(dataset.labels)} IPs etiquetadas "
+        f"({malicious} maliciosas) en {paths['meta'].parent}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    """Despacha subcomandos; sin subcomando se mantiene la vigilancia de siempre."""
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == ["generate"]:
+        return generate_main(arguments[1:])
+    if arguments[:1] == ["watch"]:
+        arguments = arguments[1:]
+    return watch_main(arguments)
+
+
+def watch_main(argv: list[str]) -> int:
+    """Vigila un log, analiza la ventana y aplica la respuesta configurada."""
     args = build_parser().parse_args(argv)
     setup_logging(json_format=args.json_logs)
     if not args.groq_key:
