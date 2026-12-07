@@ -8,7 +8,7 @@
 
 ![Python Version](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)
-[![CI](https://github.com/juaanmgg/AI-SOC-log-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/juaanmgg/AI-SOC-log-analyzer/actions/workflows/ci.yml)
+[![CI](https://github.com/juaanmgg/hawksift/actions/workflows/ci.yml/badge.svg)](https://github.com/juaanmgg/hawksift/actions/workflows/ci.yml)
 ![Architecture](https://img.shields.io/badge/architecture-sequential%20pipeline-orange?style=for-the-badge)
 
 </div>
@@ -66,8 +66,8 @@ La separación entre recolección, análisis y ejecución mantiene el flujo fác
 ## Instalación local
 
 ```bash
-git clone https://github.com/juaanmgg/AI-SOC-Log-Analyzer.git
-cd AI-SOC-Log-Analyzer
+git clone https://github.com/juaanmgg/hawksift.git
+cd hawksift
 python -m venv venv
 source venv/bin/activate  # En Windows: venv\Scripts\activate
 pip install -e ".[dev]"
