@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ai_soc import cli
-from ai_soc.bench import generate_dataset, write_dataset
-from ai_soc.bench.evaluation import (
+from hawksift import cli
+from hawksift.bench import generate_dataset, write_dataset
+from hawksift.bench.evaluation import (
     OfflineGeoIP,
     RecordingFirewall,
     ReplaySettings,
@@ -21,11 +21,11 @@ from ai_soc.bench.evaluation import (
     replay,
     score,
 )
-from ai_soc.bench.generator import Label, LogEvent
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.sanitizer import LogSanitizer
+from hawksift.bench.generator import Label, LogEvent
+from hawksift.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.sanitizer import LogSanitizer
 
 ROOT = Path(__file__).resolve().parents[1]
 START = datetime(2026, 1, 5, tzinfo=timezone.utc)
@@ -255,7 +255,7 @@ def test_cli_evaluate_with_groq_requires_key(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_cli_evaluate_with_groq_uses_the_detector(capsys: pytest.CaptureFixture[str]) -> None:
-    with patch("ai_soc.providers.GroqThreatDetector") as detector_class:
+    with patch("hawksift.providers.GroqThreatDetector") as detector_class:
         detector_class.return_value.analyze.return_value = ThreatReport(amenazas=[])
         assert cli.main(["evaluate", "--hours", "1", "--llm", "groq", "--groq-key", "k"]) == 0
 

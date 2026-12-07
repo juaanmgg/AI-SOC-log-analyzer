@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from ai_soc.services.whitelist import Whitelist
+from hawksift.services.whitelist import Whitelist
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +23,7 @@ def test_dockerfile_installs_package_and_uses_module_entrypoint() -> None:
     assert "RUN pip install --no-cache-dir ." in instructions
     entrypoints = [line for line in instructions if line.startswith("ENTRYPOINT")]
     assert len(entrypoints) == 1
-    assert json.loads(entrypoints[0].removeprefix("ENTRYPOINT")) == ["python", "-m", "ai_soc.cli"]
+    assert json.loads(entrypoints[0].removeprefix("ENTRYPOINT")) == ["python", "-m", "hawksift.cli"]
 
 
 def test_dockerfile_copies_sources_before_installing() -> None:
@@ -49,7 +49,19 @@ def test_legacy_facade_is_removed() -> None:
     import importlib.util
 
     assert not (ROOT / "soc_agent.py").exists()
-    assert importlib.util.find_spec("ai_soc.compat") is None
+    assert importlib.util.find_spec("hawksift.compat") is None
+
+
+def test_old_package_name_is_gone_and_rename_is_documented() -> None:
+    import importlib.util
+
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert importlib.util.find_spec("ai_soc") is None
+    assert 'name = "hawksift"' in pyproject
+    assert 'hawksift = "hawksift.cli:main"' in pyproject
+    breaking = _changelog_section("⚠️ Cambios incompatibles", "Sin publicar")
+    assert "python -m ai_soc.cli" in breaking
+    assert "hawksift" in breaking
 
 
 def _declared_dependencies() -> set[str]:
@@ -75,7 +87,6 @@ def test_version_is_0_3_0_and_has_its_changelog_section() -> None:
 
     assert re.search(r'^version = "0\.3\.0"$', pyproject, re.MULTILINE)
     assert "## [0.3.0]" in changelog
-    assert "## [Sin publicar]" not in changelog
 
 
 def test_changelog_keeps_the_0_2_0_breaking_change() -> None:
@@ -83,7 +94,7 @@ def test_changelog_keeps_the_0_2_0_breaking_change() -> None:
 
     assert "## [0.2.0]" in changelog
     assert "soc_agent.py" in changelog
-    assert "python -m ai_soc.cli" in changelog
+    assert "python -m hawksift.cli" in changelog
 
 
 def test_readme_docker_example_mounts_a_data_directory() -> None:
@@ -94,13 +105,14 @@ def test_readme_docker_example_mounts_a_data_directory() -> None:
     assert "touch threat_intel.db" not in readme
 
 
-def _changelog_section(title: str) -> str:
+def _changelog_section(title: str, version: str) -> str:
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    return changelog.split(f"### {title}", 1)[1].split("\n### ", 1)[0]
+    release = changelog.split(f"## [{version}]", 1)[1].split("\n## [", 1)[0]
+    return release.split(f"### {title}", 1)[1].split("\n### ", 1)[0]
 
 
 def test_changelog_lists_min_severity_default_and_db_migration_as_breaking() -> None:
-    breaking = _changelog_section("⚠️ Cambios incompatibles")
+    breaking = _changelog_section("⚠️ Cambios incompatibles", "0.2.0")
 
     assert "--min-severity" in breaking
     assert "Baja" in breaking

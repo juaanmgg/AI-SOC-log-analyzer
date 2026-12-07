@@ -3,14 +3,14 @@
 import logging
 from collections.abc import Iterable, Mapping, Sequence
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.adapters.firewall.base import FirewallAdapter
-from ai_soc.adapters.geo import GeoIPProvider
-from ai_soc.domain.models import SeverityEnum, ThreatReport
-from ai_soc.domain.ports import ThreatDetector
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.sanitizer import LogSanitizer
-from ai_soc.services.whitelist import IPAddress, Whitelist, normalize_ip
+from hawksift.adapters.database import DatabaseManager
+from hawksift.adapters.firewall.base import FirewallAdapter
+from hawksift.adapters.geo import GeoIPProvider
+from hawksift.domain.models import SeverityEnum, ThreatReport
+from hawksift.domain.ports import ThreatDetector
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.sanitizer import LogSanitizer
+from hawksift.services.whitelist import IPAddress, Whitelist, normalize_ip
 
 LOGGER = logging.getLogger(__name__)
 

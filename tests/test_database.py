@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from ai_soc.adapters.database import DatabaseManager
+from hawksift.adapters.database import DatabaseManager
 
 
 def test_database_manager_ciclo_completo(tmp_path) -> None:

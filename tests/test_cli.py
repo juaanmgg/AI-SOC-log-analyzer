@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ai_soc import cli
+from hawksift import cli
 
 
 def test_cli_defaults_and_exclusive_modes() -> None:
@@ -29,7 +29,7 @@ def test_cli_rejects_non_positive_values(argument: str) -> None:
 
 def test_cli_json_logs_configures_structured_logging() -> None:
     with (
-        patch("ai_soc.cli.setup_logging") as setup_logging,
+        patch("hawksift.cli.setup_logging") as setup_logging,
         pytest.raises(SystemExit, match="Falta GROQ_API_KEY"),
     ):
         cli.main(["--log", "auth.log", "--json-logs"])
@@ -49,7 +49,7 @@ def test_cli_signal_handler_stops_rollback_worker() -> None:
 def test_cli_installs_and_restores_signal_handlers() -> None:
     worker = MagicMock()
     previous_handler = MagicMock()
-    with patch("ai_soc.cli.signal.signal", return_value=previous_handler) as signal_call:
+    with patch("hawksift.cli.signal.signal", return_value=previous_handler) as signal_call:
         previous = cli.install_signal_handlers(worker)
         cli.restore_signal_handlers(previous)
 
@@ -83,16 +83,16 @@ def test_cli_main_stops_cleanly_after_shutdown() -> None:
     tailer = MagicMock()
     tailer.follow.side_effect = cli.GracefulShutdown
     with (
-        patch("ai_soc.cli.setup_logging"),
-        patch("ai_soc.cli.DatabaseManager"),
-        patch("ai_soc.cli.UfwAdapter"),
-        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.providers.GroqThreatDetector"),
-        patch("ai_soc.cli.SOCAnalyzer"),
-        patch("ai_soc.cli.RollbackWorker") as worker_class,
-        patch("ai_soc.cli.LogTailer", return_value=tailer),
-        patch("ai_soc.cli.install_signal_handlers", return_value={}),
-        patch("ai_soc.cli.restore_signal_handlers"),
+        patch("hawksift.cli.setup_logging"),
+        patch("hawksift.cli.DatabaseManager"),
+        patch("hawksift.cli.UfwAdapter"),
+        patch("hawksift.cli.HTTPXGeoIPAdapter"),
+        patch("hawksift.providers.GroqThreatDetector"),
+        patch("hawksift.cli.SOCAnalyzer"),
+        patch("hawksift.cli.RollbackWorker") as worker_class,
+        patch("hawksift.cli.LogTailer", return_value=tailer),
+        patch("hawksift.cli.install_signal_handlers", return_value={}),
+        patch("hawksift.cli.restore_signal_handlers"),
     ):
         result = cli.main(["--log", "auth.log", "--groq-key", "test-key"])
 
@@ -107,16 +107,16 @@ def test_cli_db_option_defaults_and_is_passed_to_database_manager(tmp_path) -> N
     tailer = MagicMock()
     tailer.follow.side_effect = cli.GracefulShutdown
     with (
-        patch("ai_soc.cli.setup_logging"),
-        patch("ai_soc.cli.DatabaseManager") as database_class,
-        patch("ai_soc.cli.UfwAdapter"),
-        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.providers.GroqThreatDetector"),
-        patch("ai_soc.cli.SOCAnalyzer"),
-        patch("ai_soc.cli.RollbackWorker"),
-        patch("ai_soc.cli.LogTailer", return_value=tailer),
-        patch("ai_soc.cli.install_signal_handlers", return_value={}),
-        patch("ai_soc.cli.restore_signal_handlers"),
+        patch("hawksift.cli.setup_logging"),
+        patch("hawksift.cli.DatabaseManager") as database_class,
+        patch("hawksift.cli.UfwAdapter"),
+        patch("hawksift.cli.HTTPXGeoIPAdapter"),
+        patch("hawksift.providers.GroqThreatDetector"),
+        patch("hawksift.cli.SOCAnalyzer"),
+        patch("hawksift.cli.RollbackWorker"),
+        patch("hawksift.cli.LogTailer", return_value=tailer),
+        patch("hawksift.cli.install_signal_handlers", return_value={}),
+        patch("hawksift.cli.restore_signal_handlers"),
     ):
         cli.main(["--log", "auth.log", "--groq-key", "k", "--db", db_path])
 
@@ -125,9 +125,9 @@ def test_cli_db_option_defaults_and_is_passed_to_database_manager(tmp_path) -> N
 
 def test_graceful_shutdown_is_not_swallowed_by_llm_fallback() -> None:
     """Un SIGTERM durante la llamada al LLM no debe tratarse como fallo del LLM."""
-    from ai_soc.services.analyzer import SOCAnalyzer
-    from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-    from ai_soc.services.sanitizer import LogSanitizer
+    from hawksift.services.analyzer import SOCAnalyzer
+    from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+    from hawksift.services.sanitizer import LogSanitizer
 
     detector = MagicMock()
     detector.analyze.side_effect = cli.GracefulShutdown

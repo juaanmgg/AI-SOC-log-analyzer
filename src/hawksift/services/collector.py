@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable
 
-from ai_soc.services.whitelist import normalize_ip
+from hawksift.services.whitelist import normalize_ip
 
 # 403/404 solo cuentan como texto de error o como código de estado que sigue a la
 # petición en un access log (``"GET /x HTTP/1.1" 404 196``); así un 200 cuyo cuerpo

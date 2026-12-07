@@ -6,7 +6,7 @@
 
 - [ ] `ruff check . && ruff format --check .`
 - [ ] `pytest` (cobertura ≥ 90 %)
-- [ ] `mypy src/ai_soc`
+- [ ] `mypy src/hawksift`
 - [ ] E2E en VM (`scripts/e2e_vm.sh`), si toca firewall, CLI o empaquetado
 
 ## Impacto en la detección

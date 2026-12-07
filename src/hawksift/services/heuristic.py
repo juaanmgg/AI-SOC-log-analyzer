@@ -4,8 +4,8 @@ import ipaddress
 import re
 from collections.abc import Mapping, Sequence
 
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
-from ai_soc.services.collector import WEB_ERROR_PATTERN
+from hawksift.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from hawksift.services.collector import WEB_ERROR_PATTERN
 
 
 class HeuristicFallbackAnalyzer:

@@ -10,11 +10,11 @@ from collections.abc import Iterable, Mapping
 from types import FrameType
 from typing import NoReturn, cast
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.adapters.firewall import NetshAdapter, UfwAdapter
-from ai_soc.adapters.geo import HTTPXGeoIPAdapter
-from ai_soc.bench import generate_dataset, write_dataset
-from ai_soc.bench.evaluation import (
+from hawksift.adapters.database import DatabaseManager
+from hawksift.adapters.firewall import NetshAdapter, UfwAdapter
+from hawksift.adapters.geo import HTTPXGeoIPAdapter
+from hawksift.bench import generate_dataset, write_dataset
+from hawksift.bench.evaluation import (
     ReplaySettings,
     compare_with_baseline,
     evaluate,
@@ -22,24 +22,24 @@ from ai_soc.bench.evaluation import (
     format_report,
     load_dataset,
 )
-from ai_soc.common.logging import setup_logging
-from ai_soc.domain.models import SeverityEnum
-from ai_soc.providers import (
+from hawksift.common.logging import setup_logging
+from hawksift.domain.models import SeverityEnum
+from hawksift.providers import (
     Credentials,
     LLMSpec,
     build_detector,
     close_detector,
     parse_llm_spec,
 )
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.candidates import CandidateSelector
-from ai_soc.services.collector import collect_suspicious_logs
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.monitor import WindowMonitor
-from ai_soc.services.rollback import RollbackWorker
-from ai_soc.services.sanitizer import LogSanitizer
-from ai_soc.services.tailer import LogTailer
-from ai_soc.services.whitelist import Whitelist
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.candidates import CandidateSelector
+from hawksift.services.collector import collect_suspicious_logs
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.monitor import WindowMonitor
+from hawksift.services.rollback import RollbackWorker
+from hawksift.services.sanitizer import LogSanitizer
+from hawksift.services.tailer import LogTailer
+from hawksift.services.whitelist import Whitelist
 
 LOGGER = logging.getLogger(__name__)
 
@@ -102,14 +102,14 @@ def _credentials(args: argparse.Namespace) -> Credentials:
 
 SUBCOMMANDS_EPILOG = (
     "Otros subcomandos: 'generate' crea escenarios sintéticos etiquetados para el banco "
-    "de pruebas y 'evaluate' mide la detección sobre ellos (python -m ai_soc.cli "
+    "de pruebas y 'evaluate' mide la detección sobre ellos (python -m hawksift.cli "
     "<subcomando> --help). Sin subcomando, o con 'watch', se vigila el log indicado con --log."
 )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m ai_soc.cli",
+        prog="python -m hawksift.cli",
         description="SOC Log Analyzer modular",
         epilog=SUBCOMMANDS_EPILOG,
     )
@@ -201,7 +201,7 @@ def restore_signal_handlers(previous: dict[signal.Signals, signal.Handlers]) -> 
 
 def build_generate_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m ai_soc.cli generate",
+        prog="python -m hawksift.cli generate",
         description=(
             "Genera auth.log, access.log y sus etiquetas (labels.jsonl) con escenarios "
             "sintéticos reproducibles: misma semilla, mismos ficheros."
@@ -233,7 +233,7 @@ def generate_main(argv: list[str]) -> int:
 
 def build_evaluate_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m ai_soc.cli evaluate",
+        prog="python -m hawksift.cli evaluate",
         description=(
             "Reproduce un conjunto etiquetado por el mismo pipeline que la vigilancia, sin "
             "firewall ni red, y calcula precisión, recall y falsos positivos por IP."

@@ -17,19 +17,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.adapters.firewall.base import FirewallAdapter
-from ai_soc.adapters.geo import GeoIPProvider
-from ai_soc.bench.generator import Dataset, Label, LogEvent, Source
-from ai_soc.domain.models import SeverityEnum, ThreatReport
-from ai_soc.domain.ports import ThreatDetector
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.candidates import CandidateSelector
-from ai_soc.services.collector import collect_suspicious_logs
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.monitor import WindowMonitor
-from ai_soc.services.sanitizer import LogSanitizer
-from ai_soc.services.whitelist import Whitelist
+from hawksift.adapters.database import DatabaseManager
+from hawksift.adapters.firewall.base import FirewallAdapter
+from hawksift.adapters.geo import GeoIPProvider
+from hawksift.bench.generator import Dataset, Label, LogEvent, Source
+from hawksift.domain.models import SeverityEnum, ThreatReport
+from hawksift.domain.ports import ThreatDetector
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.candidates import CandidateSelector
+from hawksift.services.collector import collect_suspicious_logs
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.monitor import WindowMonitor
+from hawksift.services.sanitizer import LogSanitizer
+from hawksift.services.whitelist import Whitelist
 
 _MONTHS = {
     name: index + 1
@@ -183,7 +183,7 @@ def replay(
     firewall = RecordingFirewall()
     whitelist = Whitelist(settings.whitelist)
     cycles = 0
-    with tempfile.TemporaryDirectory(prefix="ai-soc-eval-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hawksift-eval-") as tmp:
         database = DatabaseManager(str(Path(tmp) / "eval.db"))
         clock = SimulatedClock(events[0].timestamp.timestamp())
         analyzer = SOCAnalyzer(

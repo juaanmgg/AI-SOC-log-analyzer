@@ -1,10 +1,11 @@
-# CLAUDE.md — AI SOC Log Analyzer
+# CLAUDE.md — HawkSift
 
 Analista con IA para servidores expuestos a Internet: lee logs (auth/access), agrupa lo
 sospechoso, lo clasifica con un LLM (Groq hoy; local con Ollama en el roadmap) y un fallback
 heurístico, y puede bloquear IPs (UFW / netsh) con rollback automático. Rumbo de producto:
 trabajar **encima** de fail2ban y CrowdSec, no competir con ellos (ver `docs/decisions.md`).
-Paquete Python en `src/ai_soc`, punto de entrada único `python -m ai_soc.cli`.
+Paquete Python en `src/hawksift`, punto de entrada único el comando `hawksift`
+(`python -m hawksift.cli`). Hasta la 0.3.0 se llamaba `ai_soc` / AI SOC Log Analyzer.
 La arquitectura está en `ARCHITECTURE.md`; léelo antes de tocar varias capas.
 
 Reglas de ingeniería (capas, seguridad, estilo), compartidas con otros asistentes:
@@ -25,7 +26,7 @@ Reglas de ingeniería (capas, seguridad, estilo), compartidas con otros asistent
 pip install -e ".[dev]"        # entorno de desarrollo
 ruff check . && ruff format --check .
 pytest                         # incluye cobertura; falla por debajo del 90 %
-mypy src/ai_soc                # modo strict
+mypy src/hawksift              # modo strict
 pip-audit -r requirements.txt
 scripts/e2e_vm.sh              # E2E real en VM Multipass; solo en el Mac de Juan (skill prueba-e2e-vm)
 ```
@@ -59,6 +60,13 @@ cambias CLI, Dockerfile o empaquetado, la CI también construye la imagen y comp
   force-push a ramas compartidas.
 - Todo cambio visible para el usuario va al `CHANGELOG.md` (Keep a Changelog, en español).
   Los incompatibles van en "⚠️ Cambios incompatibles", con instrucciones de migración.
+
+## Trabajar en el Mac de Juan (Remote Control)
+
+- Instalar o descargar software (brew, modelos de LLM) exige el «sí» de Juan escrito en el
+  hilo; la elección en una tarjeta no basta para los permisos del Mac. Pídelo así desde el
+  principio.
+- El Mac tiene 8 GB de RAM: un modelo local de 8B no carga en LM Studio; usa 3–4B.
 
 ## Definición de hecho
 

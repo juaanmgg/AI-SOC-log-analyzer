@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from ai_soc.common.logging import JSONFormatter, setup_logging
+from hawksift.common.logging import JSONFormatter, setup_logging
 
 
 def test_json_formatter_includes_standard_and_extra_fields() -> None:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba E2E de AI SOC Log Analyzer en una VM Ubuntu 24.04 con Multipass.
+# Prueba E2E de HawkSift en una VM Ubuntu 24.04 con Multipass.
 #
 # Uso: scripts/e2e_vm.sh [--destroy]
 #

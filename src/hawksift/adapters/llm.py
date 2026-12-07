@@ -8,7 +8,7 @@ from langchain_groq import ChatGroq
 from pydantic import ValidationError
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from ai_soc.domain.models import ThreatReport
+from hawksift.domain.models import ThreatReport
 
 LOGGER = logging.getLogger(__name__)
 

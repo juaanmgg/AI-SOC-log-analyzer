@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ai_soc.services.rollback import RollbackWorker
+from hawksift.services.rollback import RollbackWorker
 
 
 def test_rollback_processes_success_and_logs_failed_unblock() -> None:
@@ -52,7 +52,7 @@ def test_rollback_thread_survives_database_error(caplog: pytest.LogCaptureFixtur
     # Tras la segunda pasada el doble se agota (StopIteration): también debe sobrevivir.
     worker = RollbackWorker(database, MagicMock(), interval=0.01)
 
-    with caplog.at_level(logging.ERROR, logger="ai_soc.services.rollback"):
+    with caplog.at_level(logging.ERROR, logger="hawksift.services.rollback"):
         worker.start()
         retried = unblocked.wait(timeout=5)
         worker.stop()

@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ai_soc import cli
-from ai_soc.services.monitor import WindowMonitor
+from hawksift import cli
+from hawksift.services.monitor import WindowMonitor
 
 ATTACK = [f"Failed password for root from 203.0.113.50 port {port} ssh2" for port in range(5)]
 
@@ -72,17 +72,17 @@ def test_cli_wires_idle_ticks_from_tailer_to_monitor() -> None:
     tailer = MagicMock()
     tailer.follow.side_effect = cli.GracefulShutdown
     with (
-        patch("ai_soc.cli.setup_logging"),
-        patch("ai_soc.cli.DatabaseManager"),
-        patch("ai_soc.cli.UfwAdapter"),
-        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.providers.GroqThreatDetector"),
-        patch("ai_soc.cli.SOCAnalyzer"),
-        patch("ai_soc.cli.RollbackWorker"),
-        patch("ai_soc.cli.LogTailer", return_value=tailer),
-        patch("ai_soc.cli.install_signal_handlers", return_value={}),
-        patch("ai_soc.cli.restore_signal_handlers"),
-        patch("ai_soc.cli.WindowMonitor") as monitor_class,
+        patch("hawksift.cli.setup_logging"),
+        patch("hawksift.cli.DatabaseManager"),
+        patch("hawksift.cli.UfwAdapter"),
+        patch("hawksift.cli.HTTPXGeoIPAdapter"),
+        patch("hawksift.providers.GroqThreatDetector"),
+        patch("hawksift.cli.SOCAnalyzer"),
+        patch("hawksift.cli.RollbackWorker"),
+        patch("hawksift.cli.LogTailer", return_value=tailer),
+        patch("hawksift.cli.install_signal_handlers", return_value={}),
+        patch("hawksift.cli.restore_signal_handlers"),
+        patch("hawksift.cli.WindowMonitor") as monitor_class,
     ):
         cli.main(["--log", "a", "--groq-key", "k"])
 
@@ -96,7 +96,7 @@ def test_failed_cycle_is_logged_and_next_cycle_runs(caplog: pytest.LogCaptureFix
     monitor.add_line(ATTACK[0])
 
     clock.now = 10
-    with caplog.at_level(logging.ERROR, logger="ai_soc.services.monitor"):
+    with caplog.at_level(logging.ERROR, logger="hawksift.services.monitor"):
         monitor.tick()
     clock.now = 20
     monitor.tick()

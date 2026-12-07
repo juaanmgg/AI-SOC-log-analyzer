@@ -5,13 +5,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ai_soc import cli
-from ai_soc.adapters.firewall.base import FirewallAdapter
-from ai_soc.adapters.geo import GeoIPProvider
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.sanitizer import LogSanitizer
+from hawksift import cli
+from hawksift.adapters.firewall.base import FirewallAdapter
+from hawksift.adapters.geo import GeoIPProvider
+from hawksift.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.sanitizer import LogSanitizer
 
 IP = "203.0.113.30"
 ORDER = [SeverityEnum.BAJA, SeverityEnum.MEDIA, SeverityEnum.ALTA, SeverityEnum.CRITICA]
@@ -88,16 +88,16 @@ def test_cli_passes_min_severity_to_analyzer() -> None:
     tailer = MagicMock()
     tailer.follow.side_effect = cli.GracefulShutdown
     with (
-        patch("ai_soc.cli.setup_logging"),
-        patch("ai_soc.cli.DatabaseManager"),
-        patch("ai_soc.cli.UfwAdapter"),
-        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.providers.GroqThreatDetector"),
-        patch("ai_soc.cli.SOCAnalyzer") as analyzer_class,
-        patch("ai_soc.cli.RollbackWorker"),
-        patch("ai_soc.cli.LogTailer", return_value=tailer),
-        patch("ai_soc.cli.install_signal_handlers", return_value={}),
-        patch("ai_soc.cli.restore_signal_handlers"),
+        patch("hawksift.cli.setup_logging"),
+        patch("hawksift.cli.DatabaseManager"),
+        patch("hawksift.cli.UfwAdapter"),
+        patch("hawksift.cli.HTTPXGeoIPAdapter"),
+        patch("hawksift.providers.GroqThreatDetector"),
+        patch("hawksift.cli.SOCAnalyzer") as analyzer_class,
+        patch("hawksift.cli.RollbackWorker"),
+        patch("hawksift.cli.LogTailer", return_value=tailer),
+        patch("hawksift.cli.install_signal_handlers", return_value={}),
+        patch("hawksift.cli.restore_signal_handlers"),
     ):
         cli.main(["--log", "a", "--groq-key", "k", "--min-severity", "Alta"])
 

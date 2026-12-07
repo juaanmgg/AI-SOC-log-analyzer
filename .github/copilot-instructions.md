@@ -6,8 +6,8 @@
   integraciones externas y servicios para la orquestación.
 - Las dependencias deben apuntar hacia el dominio; el dominio no importa SQLite,
   subprocess, HTTP ni proveedores LLM.
-- El único punto de entrada es `python -m ai_soc.cli`; no reintroducir fachadas
-  de compatibilidad fuera del paquete `ai_soc`.
+- El único punto de entrada es `python -m hawksift.cli`; no reintroducir fachadas
+  de compatibilidad fuera del paquete `hawksift`.
 
 ## Seguridad
 

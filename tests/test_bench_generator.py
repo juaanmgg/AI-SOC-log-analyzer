@@ -11,10 +11,10 @@ from unittest.mock import patch
 
 import pytest
 
-from ai_soc import cli
-from ai_soc.bench import generate_dataset, write_dataset
-from ai_soc.bench.generator import SCENARIOS, IPPool
-from ai_soc.services.collector import collect_suspicious_logs, extract_source_ip
+from hawksift import cli
+from hawksift.bench import generate_dataset, write_dataset
+from hawksift.bench.generator import SCENARIOS, IPPool
+from hawksift.services.collector import collect_suspicious_logs, extract_source_ip
 
 DOC_NETWORKS = [
     ipaddress.ip_network(network)
@@ -186,7 +186,7 @@ def test_cli_generate_rejects_non_positive_hours(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("prefix", [[], ["watch"]])
 def test_cli_without_subcommand_still_watches(prefix: list[str]) -> None:
-    with patch("ai_soc.cli.watch_main", return_value=0) as watch_main:
+    with patch("hawksift.cli.watch_main", return_value=0) as watch_main:
         assert cli.main([*prefix, "--log", "auth.log"]) == 0
 
     watch_main.assert_called_once_with(["--log", "auth.log"])

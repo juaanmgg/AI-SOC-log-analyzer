@@ -4,11 +4,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ai_soc import cli
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.services.candidates import CandidateSelector
-from ai_soc.services.monitor import WindowMonitor
-from ai_soc.services.whitelist import Whitelist
+from hawksift import cli
+from hawksift.adapters.database import DatabaseManager
+from hawksift.services.candidates import CandidateSelector
+from hawksift.services.monitor import WindowMonitor
+from hawksift.services.whitelist import Whitelist
 
 ATTACK_LINES = [
     "Failed password for root from 203.0.113.9 port 1 ssh2",
@@ -154,17 +154,17 @@ def test_cli_shares_whitelist_between_selector_and_analyzer(tmp_path) -> None:
     tailer = MagicMock()
     tailer.follow.side_effect = cli.GracefulShutdown
     with (
-        patch("ai_soc.cli.setup_logging"),
-        patch("ai_soc.cli.DatabaseManager"),
-        patch("ai_soc.cli.UfwAdapter"),
-        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.providers.GroqThreatDetector"),
-        patch("ai_soc.cli.SOCAnalyzer") as analyzer_class,
-        patch("ai_soc.cli.CandidateSelector") as selector_class,
-        patch("ai_soc.cli.RollbackWorker"),
-        patch("ai_soc.cli.LogTailer", return_value=tailer),
-        patch("ai_soc.cli.install_signal_handlers", return_value={}),
-        patch("ai_soc.cli.restore_signal_handlers"),
+        patch("hawksift.cli.setup_logging"),
+        patch("hawksift.cli.DatabaseManager"),
+        patch("hawksift.cli.UfwAdapter"),
+        patch("hawksift.cli.HTTPXGeoIPAdapter"),
+        patch("hawksift.providers.GroqThreatDetector"),
+        patch("hawksift.cli.SOCAnalyzer") as analyzer_class,
+        patch("hawksift.cli.CandidateSelector") as selector_class,
+        patch("hawksift.cli.RollbackWorker"),
+        patch("hawksift.cli.LogTailer", return_value=tailer),
+        patch("hawksift.cli.install_signal_handlers", return_value={}),
+        patch("hawksift.cli.restore_signal_handlers"),
     ):
         cli.main(["--log", "a", "--groq-key", "k", "--whitelist", str(whitelist_file)])
 

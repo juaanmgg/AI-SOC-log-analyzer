@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
-from ai_soc.services.tailer import LogTailer
+from hawksift.services.tailer import LogTailer
 
 
 class _Stop(Exception):
@@ -27,7 +27,7 @@ def _run(path: Path, actions: list[Callable[[], None]]) -> list[str]:
         action()
 
     lines: list[str] = []
-    with patch("ai_soc.services.tailer.time.sleep", side_effect=fake_sleep):
+    with patch("hawksift.services.tailer.time.sleep", side_effect=fake_sleep):
         try:
             for line in LogTailer(path, poll_interval=0.01).follow():
                 lines.append(line)
@@ -105,7 +105,7 @@ def test_on_idle_is_called_whenever_there_is_no_new_data(tmp_path: Path) -> None
             raise _Stop
         action()
 
-    with patch("ai_soc.services.tailer.time.sleep", side_effect=fake_sleep):
+    with patch("hawksift.services.tailer.time.sleep", side_effect=fake_sleep):
         try:
             for line in LogTailer(path, poll_interval=0.01).follow(
                 on_idle=lambda: idle_calls.append(len(lines))

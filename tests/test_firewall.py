@@ -3,12 +3,12 @@ from unittest.mock import patch
 
 import pytest
 
-from ai_soc.adapters.firewall.netsh import NetshAdapter
-from ai_soc.adapters.firewall.ufw import UfwAdapter
+from hawksift.adapters.firewall.netsh import NetshAdapter
+from hawksift.adapters.firewall.ufw import UfwAdapter
 
 
 def test_ufw_block_and_unblock_commands() -> None:
-    with patch("ai_soc.adapters.firewall.ufw.subprocess.run") as run:
+    with patch("hawksift.adapters.firewall.ufw.subprocess.run") as run:
         assert UfwAdapter().block_ip("203.0.113.10") is True
         run.assert_called_once_with(
             ["ufw", "prepend", "deny", "from", "203.0.113.10", "to", "any"],
@@ -31,7 +31,7 @@ def test_ufw_block_and_unblock_commands() -> None:
 @pytest.mark.parametrize("ip", ["203.0.113.10", "2001:db8::10"])
 def test_ufw_block_prepends_rule_and_unblock_deletes_the_same_rule(ip: str) -> None:
     """La regla debe ir delante de cualquier ``allow`` previo (p. ej. 22/tcp)."""
-    with patch("ai_soc.adapters.firewall.ufw.subprocess.run") as run:
+    with patch("hawksift.adapters.firewall.ufw.subprocess.run") as run:
         UfwAdapter().block_ip(ip)
         block_command = run.call_args.args[0]
         UfwAdapter().unblock_ip(ip)
@@ -45,12 +45,12 @@ def test_ufw_block_prepends_rule_and_unblock_deletes_the_same_rule(ip: str) -> N
 
 def test_ufw_returns_false_for_execution_errors() -> None:
     with patch(
-        "ai_soc.adapters.firewall.ufw.subprocess.run",
+        "hawksift.adapters.firewall.ufw.subprocess.run",
         side_effect=subprocess.CalledProcessError(1, "ufw"),
     ):
         assert UfwAdapter().block_ip("203.0.113.10") is False
     with patch(
-        "ai_soc.adapters.firewall.ufw.subprocess.run",
+        "hawksift.adapters.firewall.ufw.subprocess.run",
         side_effect=FileNotFoundError,
     ):
         assert UfwAdapter().unblock_ip("203.0.113.10") is False
@@ -58,7 +58,7 @@ def test_ufw_returns_false_for_execution_errors() -> None:
 
 
 def test_netsh_block_and_unblock_commands() -> None:
-    with patch("ai_soc.adapters.firewall.netsh.subprocess.run") as run:
+    with patch("hawksift.adapters.firewall.netsh.subprocess.run") as run:
         assert NetshAdapter().block_ip("198.51.100.10") is True
         run.assert_called_once_with(
             [
@@ -90,12 +90,12 @@ def test_netsh_block_and_unblock_commands() -> None:
 
 def test_netsh_returns_false_for_execution_errors() -> None:
     with patch(
-        "ai_soc.adapters.firewall.netsh.subprocess.run",
+        "hawksift.adapters.firewall.netsh.subprocess.run",
         side_effect=subprocess.CalledProcessError(1, "netsh"),
     ):
         assert NetshAdapter().block_ip("198.51.100.10") is False
     with patch(
-        "ai_soc.adapters.firewall.netsh.subprocess.run",
+        "hawksift.adapters.firewall.netsh.subprocess.run",
         side_effect=FileNotFoundError,
     ):
         assert NetshAdapter().unblock_ip("198.51.100.10") is False

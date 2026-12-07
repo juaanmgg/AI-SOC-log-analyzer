@@ -1,7 +1,7 @@
 # Arquitectura
 
 El analizador mantiene un pipeline secuencial y separa el dominio de los efectos
-externos. El punto de entrada es `python -m ai_soc.cli` (`src/ai_soc/cli.py`).
+externos. El punto de entrada es `python -m hawksift.cli` (`src/hawksift/cli.py`).
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
 Árbol modular relevante:
 
 ```text
-src/ai_soc/
+src/hawksift/
 ├── cli.py
 ├── providers.py
 ├── bench/{generator,evaluation}.py
@@ -48,11 +48,11 @@ src/ai_soc/
 
 ## Capas
 
-- **Dominio** (`src/ai_soc/domain`): contratos y validación de amenazas; no
+- **Dominio** (`src/hawksift/domain`): contratos y validación de amenazas; no
   conoce infraestructura.
-- **Adaptadores** (`src/ai_soc/adapters`): SQLite y comandos de firewall,
+- **Adaptadores** (`src/hawksift/adapters`): SQLite y comandos de firewall,
   aislando efectos externos.
-- **Servicios** (`src/ai_soc/services`): `SOCAnalyzer` coordina la
+- **Servicios** (`src/hawksift/services`): `SOCAnalyzer` coordina la
   sanitización (`LogSanitizer`), la detección estructurada
   (`GroqThreatDetector`) y `HeuristicFallbackAnalyzer`; `LogTailer` y
   `RollbackWorker` aíslan los bucles de I/O y rollback. `WindowMonitor`
@@ -60,17 +60,17 @@ src/ai_soc/
   agrupa las líneas sospechosas por IP origen (IPv4/IPv6), `CandidateSelector`
   evita reenviar IPs con bloqueo vigente o en cooldown y `Whitelist` resuelve
   IPs y rangos CIDR exentos.
-- **GeoIP** (`src/ai_soc/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,
+- **GeoIP** (`src/hawksift/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,
   timeout, reintentos y caché con TTL.
-- **Banco de pruebas** (`src/ai_soc/bench`): `generator` crea escenarios sintéticos
+- **Banco de pruebas** (`src/hawksift/bench`): `generator` crea escenarios sintéticos
   etiquetados y reproducibles; `evaluation` los reproduce por el pipeline real (reloj
   simulado, firewall que solo anota, SQLite temporal, GeoIP sin red) y calcula las métricas.
-- **Puertos** (`src/ai_soc/domain/ports.py`): `ThreatDetector` es el contrato de cualquier
+- **Puertos** (`src/hawksift/domain/ports.py`): `ThreatDetector` es el contrato de cualquier
   LLM; `SOCAnalyzer` acepta `None` para usar solo el motor heurístico.
 - **Proveedores LLM**: `GroqThreatDetector` (`adapters/llm.py`, langchain) y
   `OpenAICompatibleDetector` (`adapters/openai_compat.py`, httpx) cumplen `ThreatDetector`.
   `providers.py` traduce `--llm proveedor[:modelo]` en uno de ellos.
-- **CLI** (`src/ai_soc/cli.py`): compone los adaptadores y servicios y ejecuta
+- **CLI** (`src/hawksift/cli.py`): compone los adaptadores y servicios y ejecuta
   el bucle de vigilancia.
 
 ## Contratos de datos

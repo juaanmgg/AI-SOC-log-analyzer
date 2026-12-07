@@ -12,9 +12,9 @@ import logging
 import os
 from dataclasses import dataclass
 
-from ai_soc.adapters.llm import GroqThreatDetector
-from ai_soc.adapters.openai_compat import PROVIDERS, OpenAICompatibleDetector, is_loopback_url
-from ai_soc.domain.ports import ThreatDetector
+from hawksift.adapters.llm import GroqThreatDetector
+from hawksift.adapters.openai_compat import PROVIDERS, OpenAICompatibleDetector, is_loopback_url
+from hawksift.domain.ports import ThreatDetector
 
 LOGGER = logging.getLogger(__name__)
 

@@ -4,8 +4,8 @@ import logging
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.services.whitelist import Whitelist
+from hawksift.adapters.database import DatabaseManager
+from hawksift.services.whitelist import Whitelist
 
 LOGGER = logging.getLogger(__name__)
 

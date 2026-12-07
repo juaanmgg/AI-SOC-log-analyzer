@@ -39,11 +39,11 @@ jobs:
 
     - name: Benchmark regression (synthetic scenarios, heuristic engine)
       run: |
-        python -m ai_soc.cli evaluate --seed 42 --hours 6 --baseline bench/baseline.json
+        python -m hawksift.cli evaluate --seed 42 --hours 6 --baseline bench/baseline.json
 
     - name: Type check with Mypy
       run: |
-        mypy src/ai_soc
+        mypy src/hawksift
 
     - name: Audit dependencies
       run: |
@@ -56,11 +56,11 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Build image
-      run: docker build -t ai-soc:ci .
+      run: docker build -t hawksift:ci .
 
     - name: Smoke test (--help)
       run: |
-        docker run --rm ai-soc:ci --help > help.txt
+        docker run --rm hawksift:ci --help > help.txt
         cat help.txt
         grep -q -- --db help.txt
         grep -q -- --min-severity help.txt

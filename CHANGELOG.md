@@ -4,6 +4,26 @@ Todos los cambios relevantes del proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### ⚠️ Cambios incompatibles
+
+- **El proyecto pasa a llamarse HawkSift.** El paquete Python es `hawksift` (antes
+  `ai_soc`), la distribución es `hawksift` (antes `ai-soc-log-analyzer`) y hay un comando
+  `hawksift` además de `python -m hawksift.cli`. No hay alias para el nombre antiguo:
+
+  ```bash
+  # Antes
+  python -m ai_soc.cli --log /var/log/auth.log
+  # Ahora
+  hawksift --log /var/log/auth.log      # o: python -m hawksift.cli --log ...
+  ```
+
+  Si lo instalaste con `pip install -e .`, desinstala el antiguo y reinstala:
+  `pip uninstall -y ai-soc-log-analyzer && pip install -e .`. Si importabas el paquete,
+  cambia `ai_soc` por `hawksift`. La imagen Docker de ejemplo pasa a llamarse `hawksift`;
+  sus argumentos no cambian. La base de datos y la whitelist siguen siendo compatibles.
+
 ## [0.3.0]
 
 ### Añadido
@@ -15,7 +35,7 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   escaneo web. Solo usa direcciones de documentación.
 
   ```bash
-  python -m ai_soc.cli generate --out bench-data --seed 42 --hours 6
+  python -m hawksift.cli generate --out bench-data --seed 42 --hours 6
   ```
 
 - Subcomando `evaluate`: reproduce un conjunto etiquetado por el mismo pipeline que la
@@ -24,7 +44,7 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   empeora; la CI lo ejecuta en cada PR contra `bench/baseline.json`.
 
   ```bash
-  python -m ai_soc.cli evaluate --seed 42 --baseline bench/baseline.json
+  python -m hawksift.cli evaluate --seed 42 --baseline bench/baseline.json
   ```
 
 - Opción `--llm proveedor[:modelo]` en la vigilancia y en `evaluate`: `groq` (por
@@ -36,10 +56,10 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   del LLM (ciclos en los que decidió el motor heurístico).
 
   ```bash
-  python -m ai_soc.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
+  python -m hawksift.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
   ```
 
-- La vigilancia también se puede invocar como `python -m ai_soc.cli watch --log ...`; sin
+- La vigilancia también se puede invocar como `python -m hawksift.cli watch --log ...`; sin
   subcomando funciona igual que antes.
 
 ### Cambiado
@@ -51,17 +71,17 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ### ⚠️ Cambios incompatibles
 
-- **Se elimina `soc_agent.py`** y el módulo `ai_soc.compat`. El único punto de entrada es
-  `python -m ai_soc.cli` (los argumentos son los mismos):
+- **Se elimina `soc_agent.py`** y el módulo `hawksift.compat`. El único punto de entrada es
+  `python -m hawksift.cli` (los argumentos son los mismos):
 
   ```bash
   # Antes
   python soc_agent.py --log /var/log/auth.log
   # Ahora
-  python -m ai_soc.cli --log /var/log/auth.log
+  python -m hawksift.cli --log /var/log/auth.log
   ```
 
-- Se elimina `ai_soc.services.analyzer.normalize_threats`, que solo usaba la fachada legacy.
+- Se elimina `hawksift.services.analyzer.normalize_threats`, que solo usaba la fachada legacy.
 - `langchain-core` y `requests` dejan de ser dependencias directas.
 - **Nuevo umbral por defecto `--min-severity Media`:** las amenazas de severidad `Baja`, que
   antes se bloqueaban, ahora se registran como ignoradas. Para recuperar el comportamiento
@@ -76,7 +96,7 @@ muévela a un directorio de datos y monta ese directorio. Así persisten tambié
 ```bash
 mkdir -p data
 mv threat_intel.db data/   # y threat_intel.db-wal / -shm si existen
-docker run ... -v "$(pwd)/data:/app/data" ai-soc ... --db /app/data/threat_intel.db
+docker run ... -v "$(pwd)/data:/app/data" hawksift ... --db /app/data/threat_intel.db
 ```
 
 ### Seguridad
@@ -115,4 +135,4 @@ docker run ... -v "$(pwd)/data:/app/data" ai-soc ... --db /app/data/threat_intel
 - Con `--json-logs` los errores se registraban sin su causa: ahora incluyen el traceback en
   el campo `exception`.
 - `LogTailer` tolera bytes no UTF-8 y no pierde líneas tras una rotación ni un truncado.
-- La imagen Docker instala el paquete y arranca con `python -m ai_soc.cli`.
+- La imagen Docker instala el paquete y arranca con `python -m hawksift.cli`.
