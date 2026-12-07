@@ -1,0 +1,393 @@
+"""Evaluación de la detección sobre un conjunto etiquetado.
+
+Los logs se reproducen por el **mismo pipeline** que la vigilancia (colector, selector de
+candidatas, ``SOCAnalyzer`` con bloqueo automático) con un reloj simulado, un firewall que
+solo anota y una base de datos temporal. Una IP cuenta como detectada si el pipeline la
+habría bloqueado con ``--auto-block``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from ai_soc.adapters.database import DatabaseManager
+from ai_soc.adapters.firewall.base import FirewallAdapter
+from ai_soc.adapters.geo import GeoIPProvider
+from ai_soc.bench.generator import Dataset, Label, LogEvent, Source
+from ai_soc.domain.models import SeverityEnum, ThreatReport
+from ai_soc.domain.ports import ThreatDetector
+from ai_soc.services.analyzer import SOCAnalyzer
+from ai_soc.services.candidates import CandidateSelector
+from ai_soc.services.collector import collect_suspicious_logs
+from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
+from ai_soc.services.monitor import WindowMonitor
+from ai_soc.services.sanitizer import LogSanitizer
+from ai_soc.services.whitelist import Whitelist
+
+_MONTHS = {
+    name: index + 1
+    for index, name in enumerate(
+        ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    )
+}
+_SYSLOG_TIME = re.compile(
+    r"^(?P<mon>[A-Z][a-z]{2}) +(?P<day>\d{1,2}) (?P<h>\d\d):(?P<m>\d\d):(?P<s>\d\d) "
+)
+_ACCESS_TIME = re.compile(
+    r"\[(?P<day>\d\d)/(?P<mon>[A-Z][a-z]{2})/(?P<year>\d{4}):(?P<h>\d\d):(?P<m>\d\d):(?P<s>\d\d) "
+    r"\+0000\]"
+)
+_TOLERANCE = 1e-9
+
+
+# --- Carga de un conjunto escrito con ``generate`` -------------------------------------
+
+
+def _parse_time(line: str, source: Source, year: int) -> datetime:
+    if source == "auth":
+        match = _SYSLOG_TIME.match(line)
+        if match is None:
+            raise ValueError("línea de auth.log sin fecha de syslog")
+        year_value = year
+    else:
+        match = _ACCESS_TIME.search(line)
+        if match is None:
+            raise ValueError("línea de access.log sin fecha")
+        year_value = int(match["year"])
+    return datetime(
+        year_value,
+        _MONTHS[match["mon"]],
+        int(match["day"]),
+        int(match["h"]),
+        int(match["m"]),
+        int(match["s"]),
+        tzinfo=timezone.utc,
+    )
+
+
+def load_dataset(directory: str | Path) -> Dataset:
+    """Lee un conjunto escrito por ``write_dataset`` (logs, etiquetas y ``meta.json``)."""
+    root = Path(directory)
+    meta = json.loads((root / "meta.json").read_text(encoding="utf-8"))
+    start = datetime.fromisoformat(meta["start"])
+    dataset = Dataset(seed=int(meta["seed"]), start=start, duration=timedelta(hours=meta["hours"]))
+    sources: tuple[Source, ...] = ("auth", "access")
+    for source in sources:
+        path = root / f"{source}.log"
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        for number, line in enumerate(lines, start=1):
+            try:
+                when = _parse_time(line, source, start.year)
+            except ValueError as error:
+                raise ValueError(f"{path}:{number}: {error}") from error
+            dataset.events.append(LogEvent(when, source, line))
+    dataset.events.sort()
+    for line in (root / "labels.jsonl").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            dataset.labels.append(Label(**json.loads(line)))
+    return dataset
+
+
+# --- Reproducción por el pipeline real ---------------------------------------------------
+
+
+class SimulatedClock:
+    """Reloj que avanza al ritmo de las marcas de tiempo de los logs."""
+
+    def __init__(self, now: float = 0.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class RecordingFirewall(FirewallAdapter):
+    """Firewall que no toca el sistema: anota qué IPs se habrían bloqueado."""
+
+    def __init__(self) -> None:
+        self.blocked: list[str] = []
+
+    def block_ip(self, ip: str) -> bool:
+        self.blocked.append(ip)
+        return True
+
+    def unblock_ip(self, ip: str) -> bool:
+        return True
+
+
+class OfflineGeoIP(GeoIPProvider):
+    """GeoIP que no sale a la red: la evaluación no envía datos fuera."""
+
+    def get_country(self, ip: str) -> str:
+        return "Desconocido"
+
+
+class CountingDetector:
+    """Envuelve un detector para contar cuántas veces se le llama."""
+
+    def __init__(self, inner: ThreatDetector) -> None:
+        self.inner = inner
+        self.calls = 0
+
+    def analyze(self, evidence: str) -> ThreatReport:
+        self.calls += 1
+        return self.inner.analyze(evidence)
+
+
+@dataclass(frozen=True)
+class ReplaySettings:
+    """Los mismos parámetros que la vigilancia, con sus valores por defecto."""
+
+    threshold: int = 3
+    window_seconds: int = 60
+    cooldown_seconds: int | None = None
+    interval_seconds: float = 10.0
+    min_severity: SeverityEnum = SeverityEnum.MEDIA
+    whitelist: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReplayOutcome:
+    blocked: frozenset[str]
+    analysis_cycles: int
+    detector_calls: int
+
+
+def replay(
+    events: Sequence[LogEvent],
+    detector: ThreatDetector | None,
+    settings: ReplaySettings | None = None,
+) -> ReplayOutcome:
+    """Reproduce los eventos y devuelve las IPs que el pipeline habría bloqueado."""
+    settings = settings or ReplaySettings()
+    if not events:
+        return ReplayOutcome(frozenset(), 0, 0)
+    counting = CountingDetector(detector) if detector is not None else None
+    firewall = RecordingFirewall()
+    whitelist = Whitelist(settings.whitelist)
+    cycles = 0
+    with tempfile.TemporaryDirectory(prefix="ai-soc-eval-") as tmp:
+        database = DatabaseManager(str(Path(tmp) / "eval.db"))
+        clock = SimulatedClock(events[0].timestamp.timestamp())
+        analyzer = SOCAnalyzer(
+            counting,
+            HeuristicFallbackAnalyzer(settings.threshold),
+            LogSanitizer(),
+            database,
+            firewall,
+            OfflineGeoIP(),
+            whitelist,
+            ban_time_hours=24,
+            auto_block=True,
+            min_severity=settings.min_severity,
+        )
+        selector = CandidateSelector(
+            database,
+            settings.threshold,
+            settings.cooldown_seconds or settings.window_seconds,
+            clock=clock,
+            whitelist=whitelist,
+        )
+
+        def cycle(lines: Iterable[str]) -> None:
+            nonlocal cycles
+            candidates = selector.select(collect_suspicious_logs(lines))
+            if not candidates:
+                return
+            cycles += 1
+            analyzer.process(candidates)
+            selector.mark_sent(candidates)
+
+        monitor = WindowMonitor(
+            cycle,
+            window_seconds=settings.window_seconds,
+            interval=settings.interval_seconds,
+            clock=clock,
+        )
+        next_tick = clock.now + settings.interval_seconds
+        for event in events:
+            moment = event.timestamp.timestamp()
+            # Ticks de inactividad, como los que dispara el tailer cuando no llegan líneas.
+            while next_tick < moment:
+                clock.now = next_tick
+                monitor.tick()
+                next_tick += settings.interval_seconds
+            clock.now = moment
+            monitor.add_line(event.line)
+        end = clock.now + settings.window_seconds + settings.interval_seconds
+        while next_tick <= end:
+            clock.now = next_tick
+            monitor.tick()
+            next_tick += settings.interval_seconds
+    return ReplayOutcome(
+        frozenset(firewall.blocked), cycles, counting.calls if counting is not None else 0
+    )
+
+
+# --- Métricas ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ScenarioResult:
+    scenario: str
+    malicious: bool
+    total: int
+    flagged: int
+
+
+@dataclass
+class EvaluationResult:
+    """Cifras por IP: una IP maliciosa señalada es un acierto; una legítima, un falso positivo."""
+
+    detector: str
+    true_positives: int
+    false_positives: int
+    false_negatives: int
+    true_negatives: int
+    analysis_cycles: int
+    detector_calls: int
+    scenarios: list[ScenarioResult] = field(default_factory=list)
+    false_positive_ips: list[str] = field(default_factory=list)
+
+    @property
+    def precision(self) -> float:
+        """Sin ninguna IP señalada no hay falsas alarmas: vale 1."""
+        flagged = self.true_positives + self.false_positives
+        return self.true_positives / flagged if flagged else 1.0
+
+    @property
+    def recall(self) -> float:
+        malicious = self.true_positives + self.false_negatives
+        return self.true_positives / malicious if malicious else 1.0
+
+    @property
+    def f1(self) -> float:
+        total = self.precision + self.recall
+        return 2 * self.precision * self.recall / total if total else 0.0
+
+    @property
+    def false_positive_rate(self) -> float:
+        benign = self.false_positives + self.true_negatives
+        return self.false_positives / benign if benign else 0.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "detector": self.detector,
+            "precision": round(self.precision, 4),
+            "recall": round(self.recall, 4),
+            "f1": round(self.f1, 4),
+            "false_positives": self.false_positives,
+            "false_positive_rate": round(self.false_positive_rate, 4),
+            "true_positives": self.true_positives,
+            "false_negatives": self.false_negatives,
+            "true_negatives": self.true_negatives,
+            "analysis_cycles": self.analysis_cycles,
+            "detector_calls": self.detector_calls,
+            "scenarios": {item.scenario: asdict(item) for item in self.scenarios},
+            "false_positive_ips": self.false_positive_ips,
+        }
+
+
+def score(labels: Sequence[Label], flagged: Iterable[str], detector: str = "") -> EvaluationResult:
+    """Compara las IPs señaladas con las etiquetas."""
+    flagged_set = set(flagged)
+    by_scenario: dict[str, list[Label]] = {}
+    for label in labels:
+        by_scenario.setdefault(label.scenario, []).append(label)
+    malicious = {label.ip for label in labels if label.malicious}
+    benign = {label.ip for label in labels if not label.malicious}
+    return EvaluationResult(
+        detector=detector,
+        true_positives=len(malicious & flagged_set),
+        false_positives=len(benign & flagged_set),
+        false_negatives=len(malicious - flagged_set),
+        true_negatives=len(benign - flagged_set),
+        analysis_cycles=0,
+        detector_calls=0,
+        scenarios=[
+            ScenarioResult(
+                scenario=name,
+                malicious=items[0].malicious,
+                total=len(items),
+                flagged=sum(item.ip in flagged_set for item in items),
+            )
+            for name, items in sorted(by_scenario.items())
+        ],
+        false_positive_ips=sorted(benign & flagged_set),
+    )
+
+
+def evaluate(
+    dataset: Dataset,
+    detector: ThreatDetector | None,
+    name: str,
+    settings: ReplaySettings | None = None,
+) -> EvaluationResult:
+    """Reproduce el conjunto y calcula sus métricas."""
+    outcome = replay(dataset.events, detector, settings)
+    result = score(dataset.labels, outcome.blocked, name)
+    result.analysis_cycles = outcome.analysis_cycles
+    result.detector_calls = outcome.detector_calls
+    return result
+
+
+# --- Informe y regresión ------------------------------------------------------------------
+
+
+def format_report(result: EvaluationResult) -> str:
+    """Tabla legible en la terminal."""
+    malicious = result.true_positives + result.false_negatives
+    benign = result.false_positives + result.true_negatives
+    lines = [
+        f"Evaluación con «{result.detector}»: {malicious + benign} IPs, {malicious} maliciosas",
+        "",
+        f"  Precisión          {result.precision:6.1%}",
+        f"  Recall             {result.recall:6.1%}",
+        f"  F1                 {result.f1:6.1%}",
+        f"  Falsos positivos   {result.false_positives:>6}  "
+        f"({result.false_positive_rate:.1%} de las IPs legítimas)",
+        f"  Ciclos analizados  {result.analysis_cycles:>6}",
+        f"  Llamadas al LLM    {result.detector_calls:>6}",
+        "",
+        f"  {'Escenario':<22}{'Tipo':<12}{'IPs':>5}{'Señaladas':>11}",
+    ]
+    for item in result.scenarios:
+        kind = "maliciosa" if item.malicious else "legítima"
+        lines.append(f"  {item.scenario:<22}{kind:<12}{item.total:>5}{item.flagged:>11}")
+    if result.false_positive_ips:
+        lines += ["", "  Falsos positivos: " + ", ".join(result.false_positive_ips)]
+    return "\n".join(lines)
+
+
+def compare_with_baseline(result: Mapping[str, Any], baseline: Mapping[str, Any]) -> list[str]:
+    """Devuelve las cifras que empeoran respecto al baseline (vacía si ninguna)."""
+    regressions: list[str] = []
+    for metric in ("precision", "recall"):
+        if result[metric] < baseline[metric] - _TOLERANCE:
+            regressions.append(f"{metric}: {baseline[metric]} → {result[metric]}")
+    if result["false_positives"] > baseline["false_positives"]:
+        regressions.append(
+            f"false_positives: {baseline['false_positives']} → {result['false_positives']}"
+        )
+    for name, expected in baseline.get("scenarios", {}).items():
+        current = result["scenarios"].get(name)
+        if current is None:
+            regressions.append(f"escenario {name}: ya no aparece en el conjunto")
+            continue
+        worse = (
+            current["flagged"] < expected["flagged"]
+            if expected["malicious"]
+            else current["flagged"] > expected["flagged"]
+        )
+        if worse:
+            regressions.append(
+                f"escenario {name}: {expected['flagged']} → {current['flagged']} señaladas"
+            )
+    return regressions
