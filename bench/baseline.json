@@ -10,6 +10,7 @@
   "true_negatives": 31,
   "analysis_cycles": 7,
   "detector_calls": 0,
+  "detector_failures": 0,
   "scenarios": {
     "ataque_distribuido": {
       "scenario": "ataque_distribuido",

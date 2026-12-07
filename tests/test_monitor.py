@@ -76,7 +76,7 @@ def test_cli_wires_idle_ticks_from_tailer_to_monitor() -> None:
         patch("ai_soc.cli.DatabaseManager"),
         patch("ai_soc.cli.UfwAdapter"),
         patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.cli.GroqThreatDetector"),
+        patch("ai_soc.providers.GroqThreatDetector"),
         patch("ai_soc.cli.SOCAnalyzer"),
         patch("ai_soc.cli.RollbackWorker"),
         patch("ai_soc.cli.LogTailer", return_value=tailer),
