@@ -6,6 +6,9 @@ la antigua.
 
 | Cuándo | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-07 | `--llm groq` sigue usando `GroqThreatDetector` (langchain); los demás proveedores usan `OpenAICompatibleDetector` (httpx). Pasar Groq al adaptador nuevo y quitar `langchain-groq` se decide en la v0.4, con cifras de los dos. | No cambiar el comportamiento por defecto en la misma versión que añade el banco para medirlo. |
+| 2026-12-07 | El prompt del adaptador compatible solo describe el formato de respuesta; no incluye pistas sobre los escenarios del banco (usuario despistado, enlaces rotos). | Ajustar el prompt al banco inflaría las cifras sin mejorar la herramienta. Los cambios de prompt se miden en la v0.4. |
+| 2026-12-07 | `evaluate` cuenta los fallos del LLM: en esos ciclos decide el heurístico y la cifra no es solo del LLM. | Que un Ollama caído no pase por una evaluación del modelo. |
 | 2026-12-07 | `evaluate` mide reproduciendo los logs por el pipeline real con `--auto-block` simulado: una IP cuenta como detectada si se habría bloqueado. El baseline de la CI es el del motor heurístico (sin red ni claves). | Medir lo que el usuario vive de verdad, no una pieza aislada; y que la CI sea determinista. |
 | 2026-12-07 | La CLI usa subcomandos (`watch`, `generate` y, en la v0.3, `evaluate`); sin subcomando sigue vigilando con `--log` como antes. | Escala a comandos nuevos sin romper a nadie. Plan v0.3 aprobado por Juan. |
 | 2026-12-07 | Un único adaptador LLM compatible con la API de OpenAI (httpx, esquema JSON) cubre Groq, Ollama, OpenRouter, LM Studio, vLLM y similares; `evaluate` compara varios modelos a la vez. Groq sigue por defecto en la v0.3. | Juan quiere poder usar varios modelos y que el recomendado lo elijan las cifras, no la costumbre. |

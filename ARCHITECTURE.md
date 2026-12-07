@@ -24,12 +24,14 @@ flowchart LR
 ```text
 src/ai_soc/
 ├── cli.py
+├── providers.py
 ├── bench/{generator,evaluation}.py
 ├── domain/models.py
 ├── adapters/
 │   ├── database.py
 │   ├── geo.py
 │   ├── llm.py
+│   ├── openai_compat.py
 │   └── firewall/{base,ufw,netsh}.py
 ├── common/logging.py
 └── services/
@@ -65,6 +67,9 @@ src/ai_soc/
   simulado, firewall que solo anota, SQLite temporal, GeoIP sin red) y calcula las métricas.
 - **Puertos** (`src/ai_soc/domain/ports.py`): `ThreatDetector` es el contrato de cualquier
   LLM; `SOCAnalyzer` acepta `None` para usar solo el motor heurístico.
+- **Proveedores LLM**: `GroqThreatDetector` (`adapters/llm.py`, langchain) y
+  `OpenAICompatibleDetector` (`adapters/openai_compat.py`, httpx) cumplen `ThreatDetector`.
+  `providers.py` traduce `--llm proveedor[:modelo]` en uno de ellos.
 - **CLI** (`src/ai_soc/cli.py`): compone los adaptadores y servicios y ejecuta
   el bucle de vigilancia.
 
