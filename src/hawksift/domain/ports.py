@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from ai_soc.domain.models import ThreatReport
+from hawksift.domain.models import ThreatReport
 
 
 class ThreatDetector(Protocol):

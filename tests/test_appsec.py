@@ -1,10 +1,10 @@
 from unittest.mock import MagicMock
 
-from ai_soc.adapters.geo import GeoIPProvider
-from ai_soc.domain.models import SeverityEnum
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.sanitizer import LogSanitizer
+from hawksift.adapters.geo import GeoIPProvider
+from hawksift.domain.models import SeverityEnum
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.sanitizer import LogSanitizer
 
 
 def test_sanitizer_wraps_prompt_injection_as_untrusted_evidence() -> None:

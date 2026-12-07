@@ -6,6 +6,7 @@ la antigua.
 
 | Cuándo | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-07 | El proyecto se llama **HawkSift** (paquete y comando `hawksift`). Corte limpio, sin alias `ai_soc`. | Nombre libre en PyPI, npm, GitHub, Docker Hub y .com/.dev/.io tras descartar LogWarden, LogHound y Gatekeep por choques. Sin alias, en línea con «sin fachadas legacy»: aún no hay usuarios en PyPI. |
 | 2026-12-07 | `--llm groq` sigue usando `GroqThreatDetector` (langchain); los demás proveedores usan `OpenAICompatibleDetector` (httpx). Pasar Groq al adaptador nuevo y quitar `langchain-groq` se decide en la v0.4, con cifras de los dos. | No cambiar el comportamiento por defecto en la misma versión que añade el banco para medirlo. |
 | 2026-12-07 | El prompt del adaptador compatible solo describe el formato de respuesta; no incluye pistas sobre los escenarios del banco (usuario despistado, enlaces rotos). | Ajustar el prompt al banco inflaría las cifras sin mejorar la herramienta. Los cambios de prompt se miden en la v0.4. |
 | 2026-12-07 | `evaluate` cuenta los fallos del LLM: en esos ciclos decide el heurístico y la cifra no es solo del LLM. | Que un Ollama caído no pase por una evaluación del modelo. |
@@ -19,7 +20,7 @@ la antigua.
 | 2026-12-04 | Los datasets con licencia no comercial (AIT-LDS v2, CC BY-NC-SA 4.0) solo se usan para evaluar; nunca se copian al repo ni a la imagen. | Mantener el proyecto MIT y la puerta abierta a un plan de pago. |
 | Rama `test/e2e-vm` | `WindowMonitor` analiza la ventana también en inactividad (`tailer.on_idle`). | Una ráfaga seguida de silencio tiene que analizarse. |
 | Rama `test/e2e-vm` | `GracefulShutdown` hereda de `BaseException`; no se captura `BaseException` de forma genérica. | Un SIGTERM durante la llamada al LLM no debe tratarse como fallo del LLM. |
-| 0.2.0 (PR #3) | Sin fachadas legacy: nada de `soc_agent.py` ni de `ai_soc.compat`. | Un solo punto de entrada (`python -m ai_soc.cli`) y menos código que mantener. |
+| 0.2.0 (PR #3) | Sin fachadas legacy: nada de `soc_agent.py` ni de `hawksift.compat`. | Un solo punto de entrada (`python -m hawksift.cli`) y menos código que mantener. |
 | 0.2.0 (PR #3) | `--min-severity` vale `Media` por defecto (cambio incompatible documentado en el CHANGELOG). | Las amenazas `Baja` generaban bloqueos de poco valor. |
 | 0.2.0 (PR #3) | La whitelist (IPs y CIDR) se aplica **antes** de enviar nada al LLM. | Privacidad y coste: lo que está exento no sale de la máquina. |
 | Lote 1 (PR #2) | `CandidateSelector` no reenvía al LLM IPs con bloqueo vigente o en cooldown. | Evita llamadas repetidas y bloqueos duplicados. |

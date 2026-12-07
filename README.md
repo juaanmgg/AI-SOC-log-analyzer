@@ -1,6 +1,6 @@
 <div align="center">
 
-# AI SOC Log Analyzer
+# HawkSift
 
 </div>
 
@@ -92,7 +92,7 @@ analizador las vuelve a comprobar antes de actuar.
 ## Uso
 
 ```bash
-python -m ai_soc.cli \
+python -m hawksift.cli \
   --log /var/log/auth.log \
   --threshold 3 \
   --window-seconds 60 \
@@ -104,7 +104,7 @@ Por seguridad, el programa funciona en modo simulación por defecto. Para permit
 modificaciones del firewall hay que añadir explícitamente `--auto-block`:
 
 ```bash
-python -m ai_soc.cli --log /var/log/auth.log --auto-block
+python -m hawksift.cli --log /var/log/auth.log --auto-block
 ```
 
 `--dry-run` fuerza la simulación y evita tanto el firewall como las consultas de geolocalización.
@@ -138,7 +138,8 @@ Argumentos:
 - `--dry-run`: muestra las acciones sin ejecutarlas.
 - `--json-logs`: emite los registros en formato JSON estructurado.
 
-El único punto de entrada es `python -m ai_soc.cli`. Desde la versión 0.2.0 ya no existe
+El punto de entrada es el comando `hawksift` (equivale a `python -m hawksift.cli`).
+Hasta la 0.3.0 el paquete se llamaba `ai_soc`. Desde la versión 0.2.0 ya no existe
 `soc_agent.py` (consulta el [CHANGELOG](CHANGELOG.md)).
 
 ### Elegir el LLM
@@ -157,7 +158,7 @@ motor heurístico, como siempre.
 
 ```bash
 ollama pull qwen3.5:9b
-python -m ai_soc.cli --log /var/log/auth.log --llm ollama:qwen3.5:9b
+python -m hawksift.cli --log /var/log/auth.log --llm ollama:qwen3.5:9b
 ```
 
 Todos los proveedores salvo `groq` usan el mismo adaptador: `POST /chat/completions` con
@@ -171,11 +172,11 @@ de esta máquina, se avisa en el log de que la evidencia saldrá hacia ella.
 Construye la imagen:
 
 ```bash
-docker build -t ai-soc .
+docker build -t hawksift .
 ```
 
 La imagen instala el paquete (`pip install .`) y su punto de entrada es
-`python -m ai_soc.cli`, así que los argumentos de `docker run` se pasan directamente a la CLI.
+`python -m hawksift.cli`, así que los argumentos de `docker run` se pasan directamente a la CLI.
 
 Prepara la whitelist y un directorio para los datos. Se monta un **directorio** y no el
 archivo de la base de datos, porque SQLite en modo WAL crea junto a ella los archivos
@@ -194,10 +195,10 @@ docker run --cap-drop=ALL --cap-add=NET_ADMIN --network host \
   -v /var/log/auth.log:/app/auth.log:ro \
   -v "$(pwd)/whitelist.txt:/app/whitelist.txt:ro" \
   -v "$(pwd)/data:/app/data" \
-  ai-soc --log /app/auth.log --whitelist /app/whitelist.txt --db /app/data/threat_intel.db
+  hawksift --log /app/auth.log --whitelist /app/whitelist.txt --db /app/data/threat_intel.db
 ```
 
-Comprueba la imagen con `docker run --rm ai-soc --help`.
+Comprueba la imagen con `docker run --rm hawksift --help`.
 
 ---
 
@@ -207,7 +208,7 @@ Comprueba la imagen con `docker run --rm ai-soc --help`.
 ruff check .
 ruff format --check .
 pytest
-mypy src/ai_soc
+mypy src/hawksift
 pip-audit -r requirements.txt
 ```
 
@@ -221,7 +222,7 @@ La arquitectura modular y los contratos de datos se describen en
 La CLI modular admite logging estructurado:
 
 ```bash
-python -m ai_soc.cli --log /var/log/auth.log --json-logs --dry-run
+python -m hawksift.cli --log /var/log/auth.log --json-logs --dry-run
 ```
 
 ## Banco de pruebas
@@ -230,7 +231,7 @@ python -m ai_soc.cli --log /var/log/auth.log --json-logs --dry-run
 real. Con la misma semilla produce los mismos ficheros:
 
 ```bash
-python -m ai_soc.cli generate --out bench-data --seed 42 --hours 6
+python -m hawksift.cli generate --out bench-data --seed 42 --hours 6
 ```
 
 Escribe `auth.log`, `access.log`, `labels.jsonl` (una línea por IP: escenario, si es
@@ -245,10 +246,10 @@ simulado y sin tocar el firewall ni la red, y compara lo que se habría bloquead
 etiquetas:
 
 ```bash
-python -m ai_soc.cli evaluate --seed 42                 # genera el conjunto en memoria
-python -m ai_soc.cli evaluate --dataset bench-data      # o usa uno escrito con generate
-python -m ai_soc.cli evaluate --llm groq                # evalúa el LLM (necesita GROQ_API_KEY)
-python -m ai_soc.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
+python -m hawksift.cli evaluate --seed 42                 # genera el conjunto en memoria
+python -m hawksift.cli evaluate --dataset bench-data      # o usa uno escrito con generate
+python -m hawksift.cli evaluate --llm groq                # evalúa el LLM (necesita GROQ_API_KEY)
+python -m hawksift.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
 ```
 
 Con varios `--llm` se evalúan todos sobre el mismo conjunto y se añade una tabla
@@ -288,7 +289,7 @@ La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra 
 un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:
 
 ```bash
-python -m ai_soc.cli evaluate --seed 42 --write-baseline bench/baseline.json
+python -m hawksift.cli evaluate --seed 42 --write-baseline bench/baseline.json
 ```
 
 ## Prueba E2E en VM
@@ -296,7 +297,7 @@ python -m ai_soc.cli evaluate --seed 42 --write-baseline bench/baseline.json
 `scripts/e2e_vm.sh` prueba el analizador contra un UFW real en una VM Ubuntu 24.04 con
 [Multipass](https://multipass.run/). Lanza la VM `aisoc-e2e` (o reutiliza la existente),
 monta el repo, instala el paquete en un venv, activa UFW permitiendo antes OpenSSH y
-ejecuta, como root, `python -m ai_soc.cli --auto-block` con `GROQ_API_KEY=invalid` (para
+ejecuta, como root, `python -m hawksift.cli --auto-block` con `GROQ_API_KEY=invalid` (para
 forzar el fallback heurístico) sobre un `auth.log` sintético:
 
 ```bash

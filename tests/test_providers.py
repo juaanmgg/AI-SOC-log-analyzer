@@ -8,16 +8,16 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-from ai_soc import cli
-from ai_soc.adapters.openai_compat import (
+from hawksift import cli
+from hawksift.adapters.openai_compat import (
     THREAT_REPORT_SCHEMA,
     OpenAICompatibleDetector,
     is_loopback_url,
 )
-from ai_soc.bench.evaluation import format_comparison, score
-from ai_soc.bench.generator import Label
-from ai_soc.domain.models import SeverityEnum, ThreatReport
-from ai_soc.providers import (
+from hawksift.bench.evaluation import format_comparison, score
+from hawksift.bench.generator import Label
+from hawksift.domain.models import SeverityEnum, ThreatReport
+from hawksift.providers import (
     Credentials,
     LLMSpec,
     build_detector,
@@ -175,7 +175,7 @@ def test_build_detector_heuristic_and_groq() -> None:
     assert build_detector(LLMSpec("heuristic"), Credentials()) is None
     with pytest.raises(SystemExit, match="GROQ_API_KEY"):
         build_detector(LLMSpec("groq"), Credentials())
-    with patch("ai_soc.providers.GroqThreatDetector") as groq:
+    with patch("hawksift.providers.GroqThreatDetector") as groq:
         build_detector(LLMSpec("groq"), Credentials(groq_key="k"))
         build_detector(LLMSpec("groq", "openai/gpt-oss-120b"), Credentials(groq_key="k"))
 
@@ -214,7 +214,7 @@ def test_build_detector_custom_and_openrouter_need_configuration(
         build_detector(LLMSpec("openrouter", "m"), Credentials())
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
-    with patch("ai_soc.providers.OpenAICompatibleDetector") as compatible:
+    with patch("hawksift.providers.OpenAICompatibleDetector") as compatible:
         build_detector(LLMSpec("openrouter", "vendor/model"), Credentials())
 
     assert compatible.call_args.args == ("https://openrouter.ai/api/v1", "vendor/model")
@@ -235,15 +235,15 @@ def test_watch_with_heuristic_needs_no_groq_key(monkeypatch: pytest.MonkeyPatch)
     tailer = MagicMock()
     tailer.follow.side_effect = cli.GracefulShutdown
     with (
-        patch("ai_soc.cli.setup_logging"),
-        patch("ai_soc.cli.DatabaseManager"),
-        patch("ai_soc.cli.UfwAdapter"),
-        patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.cli.SOCAnalyzer") as analyzer_class,
-        patch("ai_soc.cli.RollbackWorker"),
-        patch("ai_soc.cli.LogTailer", return_value=tailer),
-        patch("ai_soc.cli.install_signal_handlers", return_value={}),
-        patch("ai_soc.cli.restore_signal_handlers"),
+        patch("hawksift.cli.setup_logging"),
+        patch("hawksift.cli.DatabaseManager"),
+        patch("hawksift.cli.UfwAdapter"),
+        patch("hawksift.cli.HTTPXGeoIPAdapter"),
+        patch("hawksift.cli.SOCAnalyzer") as analyzer_class,
+        patch("hawksift.cli.RollbackWorker"),
+        patch("hawksift.cli.LogTailer", return_value=tailer),
+        patch("hawksift.cli.install_signal_handlers", return_value={}),
+        patch("hawksift.cli.restore_signal_handlers"),
     ):
         assert cli.main(["--log", "auth.log", "--llm", "heuristic"]) == 0
 
@@ -257,7 +257,7 @@ def test_watch_default_is_still_groq() -> None:
 def test_evaluate_compares_several_analyzers(capsys: pytest.CaptureFixture[str]) -> None:
     fake = MagicMock()
     fake.analyze.return_value = ThreatReport(amenazas=[])
-    with patch("ai_soc.providers.OpenAICompatibleDetector", return_value=fake):
+    with patch("hawksift.providers.OpenAICompatibleDetector", return_value=fake):
         code = cli.main(["evaluate", "--hours", "1", "--llm", "heuristic", "--llm", "ollama:m"])
 
     output = capsys.readouterr().out
@@ -270,7 +270,7 @@ def test_evaluate_compares_several_analyzers(capsys: pytest.CaptureFixture[str])
 def test_evaluate_json_lists_every_analyzer(capsys: pytest.CaptureFixture[str]) -> None:
     fake = MagicMock()
     fake.analyze.return_value = ThreatReport(amenazas=[])
-    with patch("ai_soc.providers.OpenAICompatibleDetector", return_value=fake):
+    with patch("hawksift.providers.OpenAICompatibleDetector", return_value=fake):
         cli.main(["evaluate", "--hours", "1", "--json", "--llm", "heuristic", "--llm", "ollama:m"])
 
     summaries = json.loads(capsys.readouterr().out)

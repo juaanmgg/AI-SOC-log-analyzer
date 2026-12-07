@@ -1,14 +1,14 @@
 import sqlite3
 from unittest.mock import MagicMock
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.adapters.firewall.base import FirewallAdapter
-from ai_soc.adapters.geo import GeoIPProvider
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
-from ai_soc.services.rollback import RollbackWorker
-from ai_soc.services.sanitizer import LogSanitizer
+from hawksift.adapters.database import DatabaseManager
+from hawksift.adapters.firewall.base import FirewallAdapter
+from hawksift.adapters.geo import GeoIPProvider
+from hawksift.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift.services.rollback import RollbackWorker
+from hawksift.services.sanitizer import LogSanitizer
 
 
 def test_end_to_end_detection_persistence_and_rollback(tmp_path) -> None:

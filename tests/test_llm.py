@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
-from ai_soc.adapters.llm import SYSTEM_PROMPT, GroqThreatDetector
-from ai_soc.domain.models import SeverityEnum, ThreatItem, ThreatReport
+from hawksift.adapters.llm import SYSTEM_PROMPT, GroqThreatDetector
+from hawksift.domain.models import SeverityEnum, ThreatItem, ThreatReport
 
 
 def test_groq_detector_uses_pydantic_structured_output() -> None:
@@ -13,7 +13,7 @@ def test_groq_detector_uses_pydantic_structured_output() -> None:
     fake_client = MagicMock()
     fake_client.with_structured_output.return_value = fake_chain
 
-    with patch("ai_soc.adapters.llm.ChatGroq", return_value=fake_client) as groq:
+    with patch("hawksift.adapters.llm.ChatGroq", return_value=fake_client) as groq:
         detector = GroqThreatDetector("test-key", model="test-model", timeout=3)
         result = detector.analyze('<untrusted_evidence ip="8.8.8.8">data</untrusted_evidence>')
 

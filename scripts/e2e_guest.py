@@ -173,7 +173,7 @@ def main() -> int:
         [
             sys.executable,
             "-m",
-            "ai_soc.cli",
+            "hawksift.cli",
             "--log",
             str(log_path),
             "--auto-block",

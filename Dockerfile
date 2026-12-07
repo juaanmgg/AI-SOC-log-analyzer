@@ -9,9 +9,9 @@ WORKDIR /app
 # Instalar UFW para el firewall de Linux
 RUN apt-get update && apt-get install -y ufw iproute2 && rm -rf /var/lib/apt/lists/*
 
-# El proyecto usa layout src/: se instala como paquete para que ai_soc sea importable.
+# El proyecto usa layout src/: se instala como paquete para que hawksift sea importable.
 COPY pyproject.toml ./
 COPY src ./src
 RUN pip install --no-cache-dir .
 
-ENTRYPOINT ["python", "-m", "ai_soc.cli"]
+ENTRYPOINT ["python", "-m", "hawksift.cli"]

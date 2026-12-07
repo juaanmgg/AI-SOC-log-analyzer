@@ -3,8 +3,8 @@
 import logging
 from threading import Event, Thread, current_thread
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.adapters.firewall.base import FirewallAdapter
+from hawksift.adapters.database import DatabaseManager
+from hawksift.adapters.firewall.base import FirewallAdapter
 
 LOGGER = logging.getLogger(__name__)
 

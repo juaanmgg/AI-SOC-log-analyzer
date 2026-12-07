@@ -1,6 +1,6 @@
 ---
 name: preparar-release
-description: Preparar una versión nueva de AI SOC Log Analyzer (número de versión, CHANGELOG, README y comprobaciones) hasta dejar el PR listo; no etiqueta ni publica.
+description: Preparar una versión nueva de HawkSift (número de versión, CHANGELOG, README y comprobaciones) hasta dejar el PR listo; no etiqueta ni publica.
 ---
 
 # Preparar una versión
@@ -26,15 +26,15 @@ hace Juan tras el merge.
    - Cada incompatible lleva instrucciones de migración con un bloque «Antes / Ahora».
    - Repasa `git log --oneline <última versión>..HEAD` y comprueba que todo lo visible para
      el usuario tiene entrada.
-4. **README:** ejemplos de uso, flags y requisitos coherentes con `python -m ai_soc.cli
+4. **README:** ejemplos de uso, flags y requisitos coherentes con `python -m hawksift.cli
    --help`. Si hay cifras del banco de pruebas, que sean las de esta versión.
 5. **Comprobaciones** (lo mismo que la CI):
    ```bash
    ruff check . && ruff format --check .
    pytest
-   mypy src/ai_soc
+   mypy src/hawksift
    pip-audit -r requirements.txt
-   docker build -t ai-soc:release . && docker run --rm ai-soc:release --help
+   docker build -t hawksift:release . && docker run --rm hawksift:release --help
    ```
    Si tocó firewall, CLI o empaquetado, pide a Juan la E2E en VM (skill `prueba-e2e-vm`).
 6. **PR** `chore: preparar 0.X.Y` con la plantilla, y en la descripción los pasos que

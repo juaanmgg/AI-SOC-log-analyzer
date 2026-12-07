@@ -4,7 +4,7 @@ import ipaddress
 import logging
 import subprocess
 
-from ai_soc.adapters.firewall.base import FirewallAdapter
+from hawksift.adapters.firewall.base import FirewallAdapter
 
 LOGGER = logging.getLogger(__name__)
 

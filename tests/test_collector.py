@@ -4,10 +4,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ai_soc import cli
-from ai_soc.services.candidates import CandidateSelector
-from ai_soc.services.collector import collect_suspicious_logs, extract_source_ip
-from ai_soc.services.heuristic import HeuristicFallbackAnalyzer
+from hawksift import cli
+from hawksift.services.candidates import CandidateSelector
+from hawksift.services.collector import collect_suspicious_logs, extract_source_ip
+from hawksift.services.heuristic import HeuristicFallbackAnalyzer
 
 AUTH_LOG = [
     "Dec  2 10:12:32 web01 sshd[1234]: Failed password for root from 203.0.113.45 port 54321 ssh2",

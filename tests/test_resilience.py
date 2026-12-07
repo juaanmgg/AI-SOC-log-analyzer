@@ -5,11 +5,11 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from ai_soc.adapters.database import DatabaseManager
-from ai_soc.adapters.geo import HTTPXGeoIPAdapter
-from ai_soc.services.analyzer import SOCAnalyzer
-from ai_soc.services.sanitizer import LogSanitizer
-from ai_soc.services.tailer import LogTailer
+from hawksift.adapters.database import DatabaseManager
+from hawksift.adapters.geo import HTTPXGeoIPAdapter
+from hawksift.services.analyzer import SOCAnalyzer
+from hawksift.services.sanitizer import LogSanitizer
+from hawksift.services.tailer import LogTailer
 
 
 def test_geoip_cache_uses_one_http_request() -> None:
