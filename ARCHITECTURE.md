@@ -24,6 +24,7 @@ flowchart LR
 ```text
 src/ai_soc/
 ├── cli.py
+├── bench/generator.py
 ├── domain/models.py
 ├── adapters/
 │   ├── database.py
@@ -59,6 +60,8 @@ src/ai_soc/
   IPs y rangos CIDR exentos.
 - **GeoIP** (`src/ai_soc/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,
   timeout, reintentos y caché con TTL.
+- **Banco de pruebas** (`src/ai_soc/bench`): genera escenarios sintéticos etiquetados
+  y reproducibles para medir la detección; no depende de adaptadores.
 - **CLI** (`src/ai_soc/cli.py`): compone los adaptadores y servicios y ejecuta
   el bucle de vigilancia.
 

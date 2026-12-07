@@ -4,6 +4,23 @@ Todos los cambios relevantes del proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- Banco de pruebas: el subcomando `generate` crea un `auth.log` y un `access.log` sintéticos
+  y reproducibles (misma semilla, mismos ficheros) con sus etiquetas en `labels.jsonl`.
+  Incluye tráfico normal, dos trampas de falsos positivos (usuario que se equivoca varias
+  veces y visitante con enlaces rotos), fuerza bruta rápida y lenta, ataque distribuido y
+  escaneo web. Solo usa direcciones de documentación.
+
+  ```bash
+  python -m ai_soc.cli generate --out bench-data --seed 42 --hours 6
+  ```
+
+- La vigilancia también se puede invocar como `python -m ai_soc.cli watch --log ...`; sin
+  subcomando funciona igual que antes.
+
 ## [0.2.0]
 
 ### ⚠️ Cambios incompatibles
