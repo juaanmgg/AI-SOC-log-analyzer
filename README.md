@@ -124,7 +124,12 @@ Argumentos:
 - `--ban-time`: duración del bloqueo en horas (por defecto: `24`).
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
 - `--db`: ruta de la base de datos SQLite (por defecto: `threat_intel.db`).
-- `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`.
+- `--llm`: analizador, como `proveedor[:modelo]` (por defecto: `groq`). Ver
+  [Elegir el LLM](#elegir-el-llm).
+- `--groq-key`: clave Groq; si no se proporciona, se usa `GROQ_API_KEY`. Solo hace falta
+  con `--llm groq`.
+- `--llm-url`, `--llm-key`, `--llm-timeout`: URL base, clave (o `LLM_API_KEY`) y espera en
+  segundos para los proveedores compatibles con OpenAI.
 - `--min-severity`: severidad mínima para bloquear: `Baja`, `Media`, `Alta` o `Crítica`
   (por defecto: `Media`). Las amenazas por debajo se registran como ignoradas.
 - `--auto-block`: permite aplicar bloqueos reales; está desactivado por defecto.
@@ -134,7 +139,28 @@ Argumentos:
 El único punto de entrada es `python -m ai_soc.cli`. Desde la versión 0.2.0 ya no existe
 `soc_agent.py` (consulta el [CHANGELOG](CHANGELOG.md)).
 
-El modelo usado es fijo: `openai/gpt-oss-20b`. Ollama y LangGraph no forman parte del runtime.
+### Elegir el LLM
+
+`--llm proveedor[:modelo]` elige quién clasifica la evidencia. Si el LLM falla, decide el
+motor heurístico, como siempre.
+
+| `--llm` | Qué usa | ¿Salen los logs de la máquina? |
+| --- | --- | --- |
+| `groq` (por defecto) o `groq:<modelo>` | Groq; modelo por defecto `openai/gpt-oss-20b` | Sí, saneados |
+| `ollama:<modelo>` | Ollama en `http://localhost:11434/v1` | No |
+| `lmstudio:<modelo>` | LM Studio en `http://localhost:1234/v1` | No |
+| `openrouter:<modelo>` | OpenRouter (`OPENROUTER_API_KEY` o `--llm-key`) | Sí, saneados |
+| `custom:<modelo>` | Cualquier servidor compatible con OpenAI en `--llm-url` (vLLM, llama.cpp…) | Depende de la URL |
+| `heuristic` | Solo el motor heurístico, sin LLM | No |
+
+```bash
+ollama pull qwen3.5:9b
+python -m ai_soc.cli --log /var/log/auth.log --llm ollama:qwen3.5:9b
+```
+
+Todos los proveedores salvo `groq` usan el mismo adaptador: `POST /chat/completions` con
+`response_format` de esquema JSON, y la respuesta se valida con Pydantic. Si la URL no es
+de esta máquina, se avisa en el log de que la evidencia saldrá hacia ella.
 
 ---
 
@@ -220,7 +246,12 @@ etiquetas:
 python -m ai_soc.cli evaluate --seed 42                 # genera el conjunto en memoria
 python -m ai_soc.cli evaluate --dataset bench-data      # o usa uno escrito con generate
 python -m ai_soc.cli evaluate --llm groq                # evalúa el LLM (necesita GROQ_API_KEY)
+python -m ai_soc.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
 ```
+
+Con varios `--llm` se evalúan todos sobre el mismo conjunto y se añade una tabla
+comparativa. La columna de fallos cuenta los ciclos en los que el LLM no respondió bien y
+decidió el motor heurístico: si no es cero, esas cifras no son solo del LLM.
 
 Cifras actuales del motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
 

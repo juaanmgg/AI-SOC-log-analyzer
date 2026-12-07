@@ -255,10 +255,30 @@ def test_cli_evaluate_with_groq_requires_key(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_cli_evaluate_with_groq_uses_the_detector(capsys: pytest.CaptureFixture[str]) -> None:
-    with patch("ai_soc.cli.GroqThreatDetector") as detector_class:
+    with patch("ai_soc.providers.GroqThreatDetector") as detector_class:
         detector_class.return_value.analyze.return_value = ThreatReport(amenazas=[])
         assert cli.main(["evaluate", "--hours", "1", "--llm", "groq", "--groq-key", "k"]) == 0
 
     detector_class.assert_called_once_with("k")
     assert detector_class.return_value.analyze.called
     assert "«groq»" in capsys.readouterr().out
+
+
+def test_llm_failures_are_counted_and_fall_back_to_heuristics() -> None:
+    """Con el LLM caído, la evaluación debe decirlo en vez de pasar por cifras del LLM."""
+
+    class BrokenDetector:
+        def analyze(self, evidence: str) -> ThreatReport:
+            raise ConnectionError("sin servidor")
+
+    events = sorted(_burst(ATTACKER, 5))
+    labels = [Label(ATTACKER, "ataque", True, "SSH")]
+    dataset = generate_dataset(seed=1, hours=1, scenarios=[])
+    dataset.events, dataset.labels = events, labels
+
+    result = evaluate(dataset, BrokenDetector(), "roto")
+
+    assert result.detector_failures == result.detector_calls == 1
+    assert result.true_positives == 1  # decidió el heurístico
+    assert result.to_dict()["detector_failures"] == 1
+    assert "Fallos del LLM          1" in format_report(result)

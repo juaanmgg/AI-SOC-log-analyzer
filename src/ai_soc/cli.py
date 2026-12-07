@@ -13,18 +13,24 @@ from typing import NoReturn, cast
 from ai_soc.adapters.database import DatabaseManager
 from ai_soc.adapters.firewall import NetshAdapter, UfwAdapter
 from ai_soc.adapters.geo import HTTPXGeoIPAdapter
-from ai_soc.adapters.llm import GroqThreatDetector
 from ai_soc.bench import generate_dataset, write_dataset
 from ai_soc.bench.evaluation import (
     ReplaySettings,
     compare_with_baseline,
     evaluate,
+    format_comparison,
     format_report,
     load_dataset,
 )
 from ai_soc.common.logging import setup_logging
 from ai_soc.domain.models import SeverityEnum
-from ai_soc.domain.ports import ThreatDetector
+from ai_soc.providers import (
+    Credentials,
+    LLMSpec,
+    build_detector,
+    close_detector,
+    parse_llm_spec,
+)
 from ai_soc.services.analyzer import SOCAnalyzer
 from ai_soc.services.candidates import CandidateSelector
 from ai_soc.services.collector import collect_suspicious_logs
@@ -61,6 +67,39 @@ def _positive_float(value: str) -> float:
     return number
 
 
+LLM_HELP = (
+    "proveedor[:modelo]: heuristic (sin LLM), groq, ollama, lmstudio, openrouter o "
+    "custom (con --llm-url). Ej.: ollama:qwen3.5:9b, groq:openai/gpt-oss-120b"
+)
+
+
+def _add_llm_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
+    parser.add_argument(
+        "--llm-url", help="URL base compatible con OpenAI; sustituye la del proveedor"
+    )
+    parser.add_argument(
+        "--llm-key",
+        default=os.getenv("LLM_API_KEY"),
+        help="clave para proveedores distintos de Groq (o la variable LLM_API_KEY)",
+    )
+    parser.add_argument(
+        "--llm-timeout",
+        type=_positive_float,
+        default=60.0,
+        help="segundos de espera por respuesta del LLM (por defecto: 60)",
+    )
+
+
+def _credentials(args: argparse.Namespace) -> Credentials:
+    return Credentials(
+        groq_key=args.groq_key,
+        llm_key=args.llm_key,
+        llm_url=args.llm_url,
+        timeout=args.llm_timeout,
+    )
+
+
 SUBCOMMANDS_EPILOG = (
     "Otros subcomandos: 'generate' crea escenarios sintéticos etiquetados para el banco "
     "de pruebas y 'evaluate' mide la detección sobre ellos (python -m ai_soc.cli "
@@ -75,7 +114,13 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=SUBCOMMANDS_EPILOG,
     )
     parser.add_argument("--log", required=True)
-    parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
+    parser.add_argument(
+        "--llm",
+        type=parse_llm_spec,
+        default=LLMSpec("groq"),
+        help=f"{LLM_HELP} (por defecto: groq)",
+    )
+    _add_llm_options(parser)
     parser.add_argument("--whitelist", default="whitelist.txt")
     parser.add_argument(
         "--db",
@@ -202,11 +247,11 @@ def build_evaluate_parser() -> argparse.ArgumentParser:
     parser.add_argument("--hours", type=_positive_float, default=6.0)
     parser.add_argument(
         "--llm",
-        choices=["heuristic", "groq"],
-        default="heuristic",
-        help="analizador a evaluar (por defecto: heuristic, sin red)",
+        type=parse_llm_spec,
+        action="append",
+        help=f"{LLM_HELP}. Repítelo para comparar varios (por defecto: heuristic, sin red)",
     )
-    parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
+    _add_llm_options(parser)
     parser.add_argument("--threshold", type=_positive_integer, default=3)
     parser.add_argument("--window-seconds", type=_positive_integer, default=60)
     parser.add_argument("--cooldown-seconds", type=_positive_integer, default=None)
@@ -223,17 +268,12 @@ def build_evaluate_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _evaluation_detector(args: argparse.Namespace) -> ThreatDetector | None:
-    if args.llm == "heuristic":
-        return None
-    if not args.groq_key:
-        raise SystemExit("Falta GROQ_API_KEY. Configura la variable de entorno.")
-    return GroqThreatDetector(args.groq_key)
-
-
 def evaluate_main(argv: list[str]) -> int:
-    """Subcomando ``evaluate``: mide la detección y la compara con un baseline."""
+    """Subcomando ``evaluate``: mide uno o varios analizadores y compara con un baseline."""
     args = build_evaluate_parser().parse_args(argv)
+    specs: list[LLMSpec] = args.llm or [LLMSpec("heuristic")]
+    if len(specs) > 1 and (args.baseline or args.write_baseline):
+        raise SystemExit("--baseline y --write-baseline admiten un solo --llm")
     dataset = (
         load_dataset(args.dataset)
         if args.dataset
@@ -245,9 +285,22 @@ def evaluate_main(argv: list[str]) -> int:
         cooldown_seconds=args.cooldown_seconds,
         min_severity=SeverityEnum(args.min_severity),
     )
-    result = evaluate(dataset, _evaluation_detector(args), args.llm, settings)
-    summary = result.to_dict()
-    print(json.dumps(summary, indent=2, ensure_ascii=False) if args.json else format_report(result))
+    results = []
+    for spec in specs:
+        detector = build_detector(spec, _credentials(args))
+        try:
+            results.append(evaluate(dataset, detector, str(spec), settings))
+        finally:
+            close_detector(detector)
+    summaries = [result.to_dict() for result in results]
+    if args.json:
+        payload: object = summaries[0] if len(summaries) == 1 else summaries
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        print("\n\n".join(format_report(result) for result in results))
+        if len(results) > 1:
+            print("\n" + format_comparison(results))
+    summary = summaries[0]
     if args.write_baseline:
         with open(args.write_baseline, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
@@ -278,13 +331,11 @@ def watch_main(argv: list[str]) -> int:
     """Vigila un log, analiza la ventana y aplica la respuesta configurada."""
     args = build_parser().parse_args(argv)
     setup_logging(json_format=args.json_logs)
-    if not args.groq_key:
-        raise SystemExit("Falta GROQ_API_KEY. Configura la variable de entorno.")
+    detector = build_detector(args.llm, _credentials(args))
 
     database = DatabaseManager(args.db)
     firewall = NetshAdapter() if os.name == "nt" else UfwAdapter()
     geoip = HTTPXGeoIPAdapter()
-    detector = GroqThreatDetector(args.groq_key)
     whitelist = Whitelist.from_file(args.whitelist)
 
     analyzer = SOCAnalyzer(
@@ -321,6 +372,7 @@ def watch_main(argv: list[str]) -> int:
         rollback.stop()
         restore_signal_handlers(previous_handlers)
         geoip.close()
+        close_detector(detector)
     return 0
 
 

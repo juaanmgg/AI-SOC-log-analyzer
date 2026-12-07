@@ -27,6 +27,19 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   python -m ai_soc.cli evaluate --seed 42 --baseline bench/baseline.json
   ```
 
+- Opción `--llm proveedor[:modelo]` en la vigilancia y en `evaluate`: `groq` (por
+  defecto, como hasta ahora), `ollama`, `lmstudio`, `openrouter`, `custom` (cualquier
+  servidor compatible con OpenAI en `--llm-url`) o `heuristic` (sin LLM). Con `ollama` o
+  `lmstudio` en local, los logs no salen de la máquina. Nuevas opciones `--llm-url`,
+  `--llm-key` (o `LLM_API_KEY`) y `--llm-timeout`.
+- `evaluate` acepta varios `--llm` y añade una tabla comparativa, e informa de los fallos
+  del LLM (ciclos en los que decidió el motor heurístico).
+
+  ```bash
+  python -m ai_soc.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
+  ```
+
+- `GROQ_API_KEY` solo es obligatoria con `--llm groq`.
 - La vigilancia también se puede invocar como `python -m ai_soc.cli watch --log ...`; sin
   subcomando funciona igual que antes.
 

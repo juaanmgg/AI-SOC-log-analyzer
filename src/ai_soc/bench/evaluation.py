@@ -130,15 +130,24 @@ class OfflineGeoIP(GeoIPProvider):
 
 
 class CountingDetector:
-    """Envuelve un detector para contar cuántas veces se le llama."""
+    """Envuelve un detector para contar llamadas y fallos.
+
+    Un fallo del LLM hace que ``SOCAnalyzer`` use el motor heurístico: sin contarlos, una
+    evaluación con el LLM caído parecería una evaluación del LLM.
+    """
 
     def __init__(self, inner: ThreatDetector) -> None:
         self.inner = inner
         self.calls = 0
+        self.failures = 0
 
     def analyze(self, evidence: str) -> ThreatReport:
         self.calls += 1
-        return self.inner.analyze(evidence)
+        try:
+            return self.inner.analyze(evidence)
+        except Exception:
+            self.failures += 1
+            raise
 
 
 @dataclass(frozen=True)
@@ -158,6 +167,7 @@ class ReplayOutcome:
     blocked: frozenset[str]
     analysis_cycles: int
     detector_calls: int
+    detector_failures: int = 0
 
 
 def replay(
@@ -226,9 +236,9 @@ def replay(
             clock.now = next_tick
             monitor.tick()
             next_tick += settings.interval_seconds
-    return ReplayOutcome(
-        frozenset(firewall.blocked), cycles, counting.calls if counting is not None else 0
-    )
+    if counting is None:
+        return ReplayOutcome(frozenset(firewall.blocked), cycles, 0)
+    return ReplayOutcome(frozenset(firewall.blocked), cycles, counting.calls, counting.failures)
 
 
 # --- Métricas ---------------------------------------------------------------------------
@@ -253,6 +263,7 @@ class EvaluationResult:
     true_negatives: int
     analysis_cycles: int
     detector_calls: int
+    detector_failures: int = 0
     scenarios: list[ScenarioResult] = field(default_factory=list)
     false_positive_ips: list[str] = field(default_factory=list)
 
@@ -290,6 +301,7 @@ class EvaluationResult:
             "true_negatives": self.true_negatives,
             "analysis_cycles": self.analysis_cycles,
             "detector_calls": self.detector_calls,
+            "detector_failures": self.detector_failures,
             "scenarios": {item.scenario: asdict(item) for item in self.scenarios},
             "false_positive_ips": self.false_positive_ips,
         }
@@ -335,6 +347,7 @@ def evaluate(
     result = score(dataset.labels, outcome.blocked, name)
     result.analysis_cycles = outcome.analysis_cycles
     result.detector_calls = outcome.detector_calls
+    result.detector_failures = outcome.detector_failures
     return result
 
 
@@ -355,6 +368,8 @@ def format_report(result: EvaluationResult) -> str:
         f"({result.false_positive_rate:.1%} de las IPs legítimas)",
         f"  Ciclos analizados  {result.analysis_cycles:>6}",
         f"  Llamadas al LLM    {result.detector_calls:>6}",
+        f"  Fallos del LLM     {result.detector_failures:>6}  (en esos ciclos decidió el motor "
+        "heurístico)",
         "",
         f"  {'Escenario':<22}{'Tipo':<12}{'IPs':>5}{'Señaladas':>11}",
     ]
@@ -391,3 +406,20 @@ def compare_with_baseline(result: Mapping[str, Any], baseline: Mapping[str, Any]
                 f"escenario {name}: {expected['flagged']} → {current['flagged']} señaladas"
             )
     return regressions
+
+
+def format_comparison(results: Sequence[EvaluationResult]) -> str:
+    """Tabla compacta para comparar varios analizadores sobre el mismo conjunto."""
+    width = max(len("Analizador"), *(len(result.detector) for result in results)) + 2
+    lines = [
+        "Comparativa",
+        f"  {'Analizador':<{width}}{'Precisión':>10}{'Recall':>8}{'F1':>8}{'FP':>5}"
+        f"{'Llamadas':>10}{'Fallos':>8}",
+    ]
+    for result in results:
+        lines.append(
+            f"  {result.detector:<{width}}{result.precision:>10.1%}{result.recall:>8.1%}"
+            f"{result.f1:>8.1%}{result.false_positives:>5}{result.detector_calls:>10}"
+            f"{result.detector_failures:>8}"
+        )
+    return "\n".join(lines)

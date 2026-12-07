@@ -158,7 +158,7 @@ def test_cli_shares_whitelist_between_selector_and_analyzer(tmp_path) -> None:
         patch("ai_soc.cli.DatabaseManager"),
         patch("ai_soc.cli.UfwAdapter"),
         patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.cli.GroqThreatDetector"),
+        patch("ai_soc.providers.GroqThreatDetector"),
         patch("ai_soc.cli.SOCAnalyzer") as analyzer_class,
         patch("ai_soc.cli.CandidateSelector") as selector_class,
         patch("ai_soc.cli.RollbackWorker"),

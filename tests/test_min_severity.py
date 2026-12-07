@@ -92,7 +92,7 @@ def test_cli_passes_min_severity_to_analyzer() -> None:
         patch("ai_soc.cli.DatabaseManager"),
         patch("ai_soc.cli.UfwAdapter"),
         patch("ai_soc.cli.HTTPXGeoIPAdapter"),
-        patch("ai_soc.cli.GroqThreatDetector"),
+        patch("ai_soc.providers.GroqThreatDetector"),
         patch("ai_soc.cli.SOCAnalyzer") as analyzer_class,
         patch("ai_soc.cli.RollbackWorker"),
         patch("ai_soc.cli.LogTailer", return_value=tailer),
