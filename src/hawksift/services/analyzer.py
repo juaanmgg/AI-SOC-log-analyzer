@@ -47,12 +47,20 @@ class SOCAnalyzer:
         self.dry_run = dry_run
         self.min_severity = min_severity
 
-    def analyze(self, raw_logs: Mapping[str, Sequence[str]]) -> ThreatReport:
-        """Sanitiza, agrega y clasifica logs con fallback resiliente."""
+    def analyze(
+        self,
+        raw_logs: Mapping[str, Sequence[str]],
+        context: Mapping[str, str] | None = None,
+    ) -> ThreatReport:
+        """Sanitiza, agrega y clasifica logs con fallback resiliente.
+
+        ``context`` son notas de HawkSift por IP (ver ``LogSanitizer``); el motor
+        heurístico no las usa.
+        """
         if self.detector is None:
             return self.fallback.analyze(raw_logs)
         safe_logs = {ip: list(lines) for ip, lines in raw_logs.items()}
-        evidence = self.sanitizer.wrap_untrusted_content(safe_logs)
+        evidence = self.sanitizer.wrap_untrusted_content(safe_logs, context)
         try:
             return self.detector.analyze(evidence)
         except Exception as error:
@@ -69,7 +77,11 @@ class SOCAnalyzer:
         """IPs normalizadas presentes como claves de la evidencia."""
         return {address for key in raw_logs if (address := normalize_ip(key)) is not None}
 
-    def process(self, raw_logs: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
+    def process(
+        self,
+        raw_logs: Mapping[str, Sequence[str]],
+        context: Mapping[str, str] | None = None,
+    ) -> dict[str, list[str]]:
         """Procesa amenazas validadas y aplica la respuesta configurada.
 
         Solo se actúa sobre IPs que aparecen como claves de ``raw_logs``: una IP
@@ -78,7 +90,7 @@ class SOCAnalyzer:
         """
         actions: list[str] = []
         evidence_ips = self._evidence_ips(raw_logs)
-        for threat in self.analyze(raw_logs).amenazas:
+        for threat in self.analyze(raw_logs, context).amenazas:
             address = normalize_ip(threat.ip)
             if address is None or address not in evidence_ips:
                 actions.append(f"Descartada (no está en la evidencia): {threat.ip}")

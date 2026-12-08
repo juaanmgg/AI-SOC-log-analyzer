@@ -45,6 +45,8 @@ La separación entre recolección, análisis y ejecución mantiene el flujo fác
 - Whitelist para evitar bloqueos accidentales.
 - Persistencia de amenazas y expiración en SQLite.
 - Hilo de rollback que elimina automáticamente los bloqueos expirados.
+- Detección de fuerza bruta lenta y de campañas distribuidas entre muchas IPs, con una
+  ventana larga además de la corta.
 - Despliegue posible en una máquina virtual de Azure como honeypot.
 
 > **Demostración:** Base de datos SQLite tras un despliegue como honeypot en Azure capturando ataques reales.
@@ -123,6 +125,12 @@ Argumentos:
 - `--cooldown-seconds`: tiempo durante el que una IP ya enviada al analizador no se
   vuelve a enviar, útil en modo simulado o `--dry-run` (por defecto: igual a `--window-seconds`).
   Las IPs con un bloqueo vigente en la base de datos tampoco se reenvían.
+- `--long-window-hours`: horas que recuerda la correlación de ataques lentos y
+  distribuidos (por defecto: `6`).
+- `--slow-threshold`: fallos de autenticación SSH de una misma IP dentro de esa ventana
+  para tratarla como ataque lento (por defecto: `10`).
+- `--campaign-min-ips`: IPs distintas que fallan contra el mismo usuario SSH dentro de esa
+  ventana para tratarlas como campaña distribuida (por defecto: `10`).
 - `--ban-time`: duración del bloqueo en horas (por defecto: `24`).
 - `--whitelist`: archivo de IPs exentas (por defecto: `whitelist.txt`).
 - `--db`: ruta de la base de datos SQLite (por defecto: `threat_intel.db`).
@@ -137,6 +145,24 @@ Argumentos:
 - `--auto-block`: permite aplicar bloqueos reales; está desactivado por defecto.
 - `--dry-run`: muestra las acciones sin ejecutarlas.
 - `--json-logs`: emite los registros en formato JSON estructurado.
+
+### Ataques lentos y distribuidos
+
+La ventana de `--window-seconds` no ve una IP que prueba una contraseña cada pocos
+minutos, ni cuarenta IPs que prueban una o dos cada una. Para eso HawkSift lleva además
+una cuenta larga, en memoria, de los fallos de autenticación SSH:
+
+- **Ataque lento:** una IP con `--slow-threshold` fallos o más en `--long-window-hours`.
+- **Campaña distribuida:** un usuario contra el que fallan `--campaign-min-ips` IPs
+  distintas o más; todas pasan al analizador. No cuentan las IPs que han entrado con éxito
+  en esa ventana (un administrador que se equivoca una vez) ni las que empezaron a fallar
+  hace menos de `--window-seconds`.
+
+Esas IPs pasan por los mismos filtros (whitelist, bloqueo vigente, `--min-severity`) y
+solo se bloquean con `--auto-block`. El LLM recibe, junto a sus líneas, una nota de
+HawkSift hecha solo de recuentos («14 fallos en 5,8 h», «23 IPs distintas»), nunca con
+texto que controle el atacante. Una IP no se vuelve a proponer hasta pasada la ventana
+larga. Si HawkSift se reinicia, las cuentas empiezan de cero.
 
 El punto de entrada es el comando `hawksift` (equivale a `python -m hawksift.cli`).
 Hasta la 0.3.0 el paquete se llamaba `ai_soc`. Desde la versión 0.2.0 ya no existe
@@ -256,34 +282,39 @@ Con varios `--llm` se evalúan todos sobre el mismo conjunto y se añade una tab
 comparativa. La columna de fallos cuenta los ciclos en los que el LLM no respondió bien y
 decidió el motor heurístico: si no es cero, esas cifras no son solo del LLM.
 
-Cifras de la v0.3.0 con el motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas):
+Cifras con el motor heurístico (semilla 42, 6 h, 80 IPs de las que 46 son maliciosas),
+antes y después de la correlación larga de la v0.4:
 
-| Escenario | Tipo | IPs | Señaladas |
-| --- | --- | --- | --- |
-| Fuerza bruta rápida | maliciosa | 2 | 2 |
-| Escaneo web | maliciosa | 2 | 2 |
-| Fuerza bruta lenta | maliciosa | 2 | 0 |
-| Ataque distribuido | maliciosa | 40 | 0 |
-| Usuario que se equivoca de contraseña | legítima | 2 | 2 |
-| Visitante con enlaces rotos | legítima | 1 | 1 |
-| SSH y web normales | legítima | 31 | 0 |
+| Escenario | Tipo | IPs | Señaladas en la 0.3 | Señaladas en la 0.4 |
+| --- | --- | --- | --- | --- |
+| Fuerza bruta rápida | maliciosa | 2 | 2 | 2 |
+| Escaneo web | maliciosa | 2 | 2 | 2 |
+| Fuerza bruta lenta | maliciosa | 2 | 0 | 2 |
+| Ataque distribuido | maliciosa | 40 | 0 | 40 |
+| Usuario que se equivoca de contraseña | legítima | 2 | 2 | 2 |
+| Visitante con enlaces rotos | legítima | 1 | 1 | 1 |
+| SSH y web normales | legítima | 31 | 0 | 0 |
 
-Precisión 57 %, recall 9 %, 3 falsos positivos. El análisis por ventana de 60 s no ve los
-ataques lentos ni los distribuidos, y confunde a usuarios legítimos con atacantes: es el
-punto de partida que la v0.4 tiene que mejorar.
+El recall pasa del 9 % al 100 % y la precisión del 57 % al 94 %, con los mismos 3 falsos
+positivos (las dos trampas de la ventana corta, que el heurístico no sabe distinguir).
+Con las semillas 1 a 6 el resultado es el mismo: recall del 100 % y ningún falso
+positivo nuevo.
 
-Con un LLM local sobre el mismo conjunto (MacBook Air de 8 GB, LM Studio,
-`qwen3-4b-instruct-2507-mlx`, MLX 4-bit, unos 5 s por llamada):
+Con un LLM local sobre el mismo conjunto:
 
 | Analizador | Precisión | Recall | F1 | Falsos positivos | Llamadas al LLM | Fallos |
 | --- | --- | --- | --- | --- | --- | --- |
-| `heuristic` | 57,1 % | 8,7 % | 15,1 % | 3 | 0 | 0 |
-| `lmstudio:qwen3-4b-instruct-2507-mlx` | 100 % | 8,7 % | 16,0 % | 0 | 11 | 0 |
+| `heuristic` (0.3) | 57,1 % | 8,7 % | 15,1 % | 3 | 0 | 0 |
+| `lmstudio:qwen3-4b-instruct-2507-mlx` (0.3, MacBook Air 8 GB) | 100 % | 8,7 % | 16,0 % | 0 | 11 | 0 |
+| `heuristic` (0.4) | 93,9 % | 100 % | 96,8 % | 3 | 0 | 0 |
+| `ollama:qwen3:4b-instruct` (0.4, RTX 4070) | 95,5 % | 91,3 % | 93,3 % | 2 | 31 | 6 |
 
-El LLM elimina los tres falsos positivos (usuario que se equivoca de contraseña y visitante
-con enlaces rotos) sin perder ningún ataque, pero no detecta más: los ataques lentos y
-distribuidos nunca llegan a él porque el selector por ventana no los envía. Las cifras con
-Groq quedan para la siguiente versión.
+En la 0.3 el LLM quitaba los falsos positivos pero no veía los ataques lentos ni los
+distribuidos, porque no le llegaban. En la 0.4 le llegan: el modelo de 4B marca como
+maliciosas casi todas las IPs de la campaña con solo una o dos líneas cada una, gracias a
+la nota de contexto. Sus 6 fallos son respuestas con la IP mal escrita (`203.0._113.207`),
+que el adaptador rechaza; en esos ciclos decide el heurístico. Un modelo mayor, o Groq,
+debería cometer menos errores de ese tipo.
 
 La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra empeora. Si
 un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:

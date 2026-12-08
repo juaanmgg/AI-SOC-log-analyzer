@@ -50,13 +50,20 @@ class CandidateSelector:
         for ip in expired:
             del self._last_sent[ip]
 
-    def select(self, grouped: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
-        """Devuelve las IPs que superan el umbral y no están bloqueadas ni en cooldown."""
+    def select(
+        self, grouped: Mapping[str, Sequence[str]], min_lines: int | None = None
+    ) -> dict[str, list[str]]:
+        """Devuelve las IPs que superan el umbral y no están bloqueadas ni en cooldown.
+
+        ``min_lines`` sustituye al umbral: la correlación larga ya ha decidido qué IPs
+        proponer y solo necesita los demás filtros.
+        """
         now = self._clock()
         self._purge_expired(now)
+        minimum = self.threshold if min_lines is None else min_lines
         selected: dict[str, list[str]] = {}
         for ip, logs in grouped.items():
-            if len(logs) < self.threshold:
+            if len(logs) < minimum:
                 continue
             if ip in self.whitelist:
                 LOGGER.debug("IP en whitelist, no se envía al analizador", extra={"ip": ip})

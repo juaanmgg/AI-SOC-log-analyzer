@@ -15,13 +15,26 @@ def test_cli_defaults_and_exclusive_modes() -> None:
     assert args.auto_block is False
     assert args.dry_run is False
     assert args.json_logs is False
+    assert (args.long_window_hours, args.slow_threshold, args.campaign_min_ips) == (6.0, 10, 10)
+    correlator = cli.build_correlator(args)
+    assert (correlator.long_window_seconds, correlator.grace_seconds) == (6 * 3600, 60)
     assert cli.build_parser().parse_args(["--log", "auth.log", "--dry-run"]).dry_run is True
     assert cli.build_parser().parse_args(["--log", "auth.log", "--auto-block"]).auto_block is True
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["--log", "auth.log", "--dry-run", "--auto-block"])
 
 
-@pytest.mark.parametrize("argument", ["--threshold", "--ban-time", "--window-seconds"])
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "--threshold",
+        "--ban-time",
+        "--window-seconds",
+        "--long-window-hours",
+        "--slow-threshold",
+        "--campaign-min-ips",
+    ],
+)
 def test_cli_rejects_non_positive_values(argument: str) -> None:
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["--log", "auth.log", argument, "0"])

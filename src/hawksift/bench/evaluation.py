@@ -25,7 +25,8 @@ from hawksift.domain.models import SeverityEnum, ThreatReport
 from hawksift.domain.ports import ThreatDetector
 from hawksift.services.analyzer import SOCAnalyzer
 from hawksift.services.candidates import CandidateSelector
-from hawksift.services.collector import collect_suspicious_logs
+from hawksift.services.correlation import LongTermCorrelator
+from hawksift.services.cycle import run_analysis_cycle
 from hawksift.services.heuristic import HeuristicFallbackAnalyzer
 from hawksift.services.monitor import WindowMonitor
 from hawksift.services.sanitizer import LogSanitizer
@@ -158,6 +159,9 @@ class ReplaySettings:
     window_seconds: int = 60
     cooldown_seconds: int | None = None
     interval_seconds: float | None = None  # None: el mismo valor por defecto que la vigilancia
+    long_window_seconds: float = 6 * 3600.0
+    slow_threshold: int = 10
+    campaign_min_ips: int = 10
     min_severity: SeverityEnum = SeverityEnum.MEDIA
     whitelist: tuple[str, ...] = ()
 
@@ -206,14 +210,18 @@ def replay(
             whitelist=whitelist,
         )
 
+        correlator = LongTermCorrelator(
+            long_window_seconds=settings.long_window_seconds,
+            slow_threshold=settings.slow_threshold,
+            campaign_min_ips=settings.campaign_min_ips,
+            grace_seconds=settings.window_seconds,
+            clock=clock,
+        )
+
         def cycle(lines: Iterable[str]) -> None:
             nonlocal cycles
-            candidates = selector.select(collect_suspicious_logs(lines))
-            if not candidates:
-                return
-            cycles += 1
-            analyzer.process(candidates)
-            selector.mark_sent(candidates)
+            if run_analysis_cycle(lines, selector, analyzer, correlator) is not None:
+                cycles += 1
 
         monitor = WindowMonitor(
             cycle,
@@ -231,6 +239,7 @@ def replay(
                 monitor.tick()
                 next_tick += interval
             clock.now = moment
+            correlator.observe(event.line)
             monitor.add_line(event.line)
         end = clock.now + settings.window_seconds + interval
         while next_tick <= end:

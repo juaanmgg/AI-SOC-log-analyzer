@@ -6,6 +6,10 @@ la antigua.
 
 | Cuándo | Decisión | Por qué |
 | --- | --- | --- |
+| 2026-12-08 | v0.4: las IPs de una campaña distribuida se tratan como cualquier amenaza (se bloquean solo con `--auto-block` y si llegan a `--min-severity`). | Elección de Juan («A»): coherente con el resto y medible en el banco. El bloqueo sigue siendo opt-in. |
+| 2026-12-08 | v0.4: la memoria de la ventana larga vive en RAM con límites (50 000 IPs, 20 muestras por IP); si HawkSift se reinicia, empieza de cero. | Elección de Juan («A»): simple y suficiente; SQLite añadiría migraciones. Revisar si en uso real los reinicios hacen perder ataques. |
+| 2026-12-08 | v0.4: la correlación larga solo cuenta fallos de autenticación SSH; una IP que entra con éxito no es miembro de una campaña; la nota al LLM solo lleva recuentos, nunca usuarios ni texto del log. | Los 404 web espaciados son ruido normal; un admin que se equivoca una vez no debe caer en una campaña; lo que controla el atacante no puede ir fuera de `<untrusted_evidence>`. |
+| 2026-12-08 | El intervalo de análisis por defecto es min(10 s, media ventana). | Con un intervalo fijo de 10 s, `--window-seconds` < 10 no analizaba nada. |
 | 2026-12-07 | El proyecto se llama **HawkSift** (paquete y comando `hawksift`). Corte limpio, sin alias `ai_soc`. | Nombre libre en PyPI, npm, GitHub, Docker Hub y .com/.dev/.io tras descartar LogWarden, LogHound y Gatekeep por choques. Sin alias, en línea con «sin fachadas legacy»: aún no hay usuarios en PyPI. |
 | 2026-12-07 | `--llm groq` sigue usando `GroqThreatDetector` (langchain); los demás proveedores usan `OpenAICompatibleDetector` (httpx). Pasar Groq al adaptador nuevo y quitar `langchain-groq` se decide en la v0.4, con cifras de los dos. | No cambiar el comportamiento por defecto en la misma versión que añade el banco para medirlo. |
 | 2026-12-07 | El prompt del adaptador compatible solo describe el formato de respuesta; no incluye pistas sobre los escenarios del banco (usuario despistado, enlaces rotos). | Ajustar el prompt al banco inflaría las cifras sin mejorar la herramienta. Los cambios de prompt se miden en la v0.4. |

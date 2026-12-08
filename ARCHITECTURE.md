@@ -38,6 +38,8 @@ src/hawksift/
     ├── analyzer.py
     ├── candidates.py
     ├── collector.py
+    ├── correlation.py
+    ├── cycle.py
     ├── heuristic.py
     ├── monitor.py
     ├── rollback.py
@@ -59,7 +61,10 @@ src/hawksift/
   mantiene la ventana deslizante y dispara el análisis también en inactividad, `collector`
   agrupa las líneas sospechosas por IP origen (IPv4/IPv6), `CandidateSelector`
   evita reenviar IPs con bloqueo vigente o en cooldown y `Whitelist` resuelve
-  IPs y rangos CIDR exentos.
+  IPs y rangos CIDR exentos. `LongTermCorrelator` observa todas las líneas durante horas
+  (fuerza bruta lenta por IP, campañas distribuidas por usuario SSH) y
+  `run_analysis_cycle` (`cycle.py`) une sus hallazgos a los de la ventana corta, con
+  una nota de contexto por IP; la vigilancia y el banco usan ese mismo ciclo.
 - **GeoIP** (`src/hawksift/adapters/geo.py`): `HTTPXGeoIPAdapter` usa HTTPS,
   timeout, reintentos y caché con TTL.
 - **Banco de pruebas** (`src/hawksift/bench`): `generator` crea escenarios sintéticos
