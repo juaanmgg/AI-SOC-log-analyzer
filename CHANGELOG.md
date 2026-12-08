@@ -26,8 +26,25 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ### Añadido
 
+- Detección de **fuerza bruta lenta** y de **campañas distribuidas**. Además de la ventana
+  corta, HawkSift cuenta en memoria los fallos de autenticación SSH durante horas: una IP
+  con muchos fallos espaciados, o muchas IPs que fallan contra el mismo usuario, pasan al
+  analizador con una nota de contexto hecha solo de recuentos. Flags nuevos en la
+  vigilancia y en `evaluate`: `--long-window-hours` (6), `--slow-threshold` (10) y
+  `--campaign-min-ips` (10). En el banco (semilla 42, motor heurístico) el recall pasa
+  del 9 % al 100 % sin falsos positivos nuevos.
 - `scripts/e2e_wsl.ps1`: la prueba E2E con UFW real en Windows, en una distro WSL2
   desechable (`hawksift-e2e`), con los mismos casos que `scripts/e2e_vm.sh`.
+
+### Cambiado
+
+- La detección de ataques lentos y distribuidos está activa por defecto: con
+  `--auto-block`, HawkSift puede bloquear IPs que en la 0.3 no llegaban al umbral de la
+  ventana (por ejemplo, una IP con un solo intento dentro de una campaña). Siguen
+  aplicándose la whitelist y `--min-severity`. Para volver al comportamiento anterior,
+  sube los umbrales: `--slow-threshold 100000 --campaign-min-ips 100000`.
+- El LLM recibe bloques `<hawksift_context>` con esas notas, fuera de la evidencia no
+  confiable, y el prompt de sistema explica que son fiables.
 
 ### Corregido
 
