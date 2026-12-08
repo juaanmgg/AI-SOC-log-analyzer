@@ -2,12 +2,65 @@
 
 import logging
 import os
+import sys
 import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import TextIO
 
 LOGGER = logging.getLogger(__name__)
+
+
+if sys.platform == "win32":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    _GENERIC_READ = 0x80000000
+    # FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE
+    _SHARE_ALL = 0x1 | 0x2 | 0x4
+    _OPEN_EXISTING = 3
+    _FILE_ATTRIBUTE_NORMAL = 0x80
+    _INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _create_file = _kernel32.CreateFileW
+    _create_file.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    _create_file.restype = wintypes.HANDLE
+
+    def _open_text(path: Path) -> TextIO:
+        """Abre sin impedir que otro proceso renombre o borre el archivo.
+
+        ``open()`` de Python no comparte el permiso de borrado en Windows, así que el
+        programa que escribe el log no podría rotarlo mientras HawkSift lo sigue.
+        """
+        handle = _create_file(
+            str(path),
+            _GENERIC_READ,
+            _SHARE_ALL,
+            None,
+            _OPEN_EXISTING,
+            _FILE_ATTRIBUTE_NORMAL,
+            None,
+        )
+        if handle == _INVALID_HANDLE_VALUE:
+            error = ctypes.get_last_error()
+            raise OSError(None, ctypes.FormatError(error), str(path), error)
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY)
+        return open(fd, encoding="utf-8", errors="replace")
+
+else:
+
+    def _open_text(path: Path) -> TextIO:
+        return path.open(encoding="utf-8", errors="replace")
 
 
 class LogTailer:
@@ -27,7 +80,7 @@ class LogTailer:
         self.poll_interval = poll_interval
 
     def _open(self) -> TextIO:
-        return self.path.open(encoding="utf-8", errors="replace")
+        return _open_text(self.path)
 
     @staticmethod
     def _byte_position(file_handle: TextIO) -> int:

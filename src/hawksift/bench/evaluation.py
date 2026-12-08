@@ -157,7 +157,7 @@ class ReplaySettings:
     threshold: int = 3
     window_seconds: int = 60
     cooldown_seconds: int | None = None
-    interval_seconds: float = 10.0
+    interval_seconds: float | None = None  # None: el mismo valor por defecto que la vigilancia
     min_severity: SeverityEnum = SeverityEnum.MEDIA
     whitelist: tuple[str, ...] = ()
 
@@ -221,21 +221,22 @@ def replay(
             interval=settings.interval_seconds,
             clock=clock,
         )
-        next_tick = clock.now + settings.interval_seconds
+        interval = monitor.interval
+        next_tick = clock.now + interval
         for event in events:
             moment = event.timestamp.timestamp()
             # Ticks de inactividad, como los que dispara el tailer cuando no llegan líneas.
             while next_tick < moment:
                 clock.now = next_tick
                 monitor.tick()
-                next_tick += settings.interval_seconds
+                next_tick += interval
             clock.now = moment
             monitor.add_line(event.line)
-        end = clock.now + settings.window_seconds + settings.interval_seconds
+        end = clock.now + settings.window_seconds + interval
         while next_tick <= end:
             clock.now = next_tick
             monitor.tick()
-            next_tick += settings.interval_seconds
+            next_tick += interval
     if counting is None:
         return ReplayOutcome(frozenset(firewall.blocked), cycles, 0)
     return ReplayOutcome(frozenset(firewall.blocked), cycles, counting.calls, counting.failures)

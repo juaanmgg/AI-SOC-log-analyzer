@@ -142,3 +142,32 @@ def test_slow_failed_cycle_waits_full_interval_before_retrying() -> None:
     clock.now = 35
     monitor.tick()
     assert cycle.call_count == 2
+
+
+def test_short_window_is_still_analyzed() -> None:
+    """Regresión: con --window-seconds < 10 las líneas caducaban antes de analizarse."""
+    clock = FakeClock()
+    cycle = MagicMock()
+    monitor = WindowMonitor(cycle, window_seconds=5, clock=clock)
+
+    clock.now = 1
+    for line in ATTACK:
+        monitor.add_line(line)
+    # Ticks de inactividad cada 3 s; con el intervalo fijo de 10 s las líneas ya
+    # habían salido de la ventana de 5 s cuando tocaba analizar.
+    for now in (4, 7, 10, 13):
+        clock.now = now
+        monitor.tick()
+
+    cycle.assert_called_once()
+    assert list(cycle.call_args.args[0]) == ATTACK
+
+
+def test_default_interval_is_bounded_by_window() -> None:
+    assert WindowMonitor(MagicMock(), window_seconds=60).interval == 10.0
+    assert WindowMonitor(MagicMock(), window_seconds=4).interval == 2.0
+
+
+def test_interval_longer_than_window_is_rejected() -> None:
+    with pytest.raises(ValueError, match="interval"):
+        WindowMonitor(MagicMock(), window_seconds=5, interval=10)

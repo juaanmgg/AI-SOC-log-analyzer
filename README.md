@@ -312,6 +312,15 @@ código 0 ante SIGTERM. Imprime PASS/FAIL por caso y sale con código distinto d
 alguno falla. Modifica el firewall de la VM: no lo ejecutes contra una máquina que no sea
 desechable.
 
+En Windows, `scripts/e2e_wsl.ps1` ejecuta los mismos casos en una distro WSL2 propia
+(`hawksift-e2e`, Ubuntu 24.04), separada de las que ya tengas, y la reutiliza en las
+siguientes ejecuciones:
+
+```powershell
+pwsh scripts/e2e_wsl.ps1            # la conserva: wsl -d hawksift-e2e
+pwsh scripts/e2e_wsl.ps1 -Destroy   # la borra al terminar (wsl --unregister)
+```
+
 ## Controles de seguridad implementados
 
 - Las respuestas del LLM se validan antes de poder generar una acción.
