@@ -7,9 +7,13 @@ from collections.abc import Callable, Iterable
 
 LOGGER = logging.getLogger(__name__)
 
+DEFAULT_INTERVAL = 10.0
+
 
 class WindowMonitor:
     """Mantiene las líneas de los últimos ``window_seconds`` y las analiza cada ``interval``.
+
+    Por defecto ``interval`` es 10 s o la mitad de la ventana si es más corta.
 
     ``tick()`` debe llamarse también cuando no llegan líneas (el ``LogTailer`` lo hace
     al quedar inactivo): si no, un ataque que llega de golpe y va seguido de silencio
@@ -23,11 +27,17 @@ class WindowMonitor:
         self,
         cycle: Callable[[Iterable[str]], object],
         window_seconds: float,
-        interval: float = 10.0,
+        interval: float | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if interval is None:
+            # Cada línea debe analizarse antes de salir de la ventana: con un intervalo
+            # fijo de 10 s, una ventana más corta no llegaba a analizar nada.
+            interval = min(DEFAULT_INTERVAL, window_seconds / 2)
         if window_seconds <= 0 or interval <= 0:
             raise ValueError("window_seconds e interval deben ser positivos")
+        if interval > window_seconds:
+            raise ValueError("interval no puede superar window_seconds")
         self._cycle = cycle
         self.window_seconds = window_seconds
         self.interval = interval

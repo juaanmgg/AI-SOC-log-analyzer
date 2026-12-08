@@ -29,6 +29,9 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - En Windows, vigilar un log (`hawksift --log ...`) ya no impide que el programa que lo escribe
   lo rote o lo borre: HawkSift lo abre compartiendo el permiso de borrado y detecta la
   rotación igual que en Linux.
+- Con `--window-seconds` por debajo de 10 no se analizaba nada: el análisis iba cada
+  10 s fijos y las líneas ya habían salido de la ventana. Ahora se analiza cada 10 s o
+  cada media ventana, lo que sea menor.
 - El repositorio de GitHub pasa a ser `juaanmgg/hawksift` (GitHub redirige el nombre
   antiguo). Si tienes un clon, actualiza el remoto:
   `git remote set-url origin https://github.com/juaanmgg/hawksift.git`.
