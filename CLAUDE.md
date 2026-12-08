@@ -29,7 +29,11 @@ pytest                         # incluye cobertura; falla por debajo del 90 %
 mypy src/hawksift              # modo strict
 pip-audit -r requirements.txt
 scripts/e2e_vm.sh              # E2E real en VM Multipass; solo en el Mac de Juan (skill prueba-e2e-vm)
+pwsh scripts/e2e_wsl.ps1       # el mismo E2E en Windows, en la distro WSL2 desechable hawksift-e2e
 ```
+
+En el PC Windows de Juan (equipo principal desde 2026-12-08) Python no está en el PATH: usa
+`.\.venv\Scripts\python.exe -m pytest` (y lo mismo para ruff y mypy).
 
 No bajes el umbral de cobertura ni añadas `# type: ignore` o `noqa` para salir del paso. Si
 cambias CLI, Dockerfile o empaquetado, la CI también construye la imagen y comprueba que

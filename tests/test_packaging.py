@@ -154,6 +154,13 @@ def test_e2e_vm_script_is_valid_bash() -> None:
     subprocess.run([bash, "-n", str(script)], check=True, shell=False)
 
 
+def test_e2e_wsl_script_runs_the_same_cases_and_is_documented() -> None:
+    script = (ROOT / "scripts" / "e2e_wsl.ps1").read_text(encoding="utf-8")
+    assert "scripts/e2e_guest.py" in script
+    assert "hawksift-e2e" in script
+    assert "scripts/e2e_wsl.ps1" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
 def test_e2e_vm_script_is_documented() -> None:
     assert (ROOT / "scripts" / "e2e_vm.sh").is_file()
     assert (ROOT / "scripts" / "e2e_guest.py").is_file()

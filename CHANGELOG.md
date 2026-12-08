@@ -24,6 +24,11 @@ proyecto usa [versionado semántico](https://semver.org/lang/es/).
   cambia `ai_soc` por `hawksift`. La imagen Docker de ejemplo pasa a llamarse `hawksift`;
   sus argumentos no cambian. La base de datos y la whitelist siguen siendo compatibles.
 
+### Añadido
+
+- `scripts/e2e_wsl.ps1`: la prueba E2E con UFW real en Windows, en una distro WSL2
+  desechable (`hawksift-e2e`), con los mismos casos que `scripts/e2e_vm.sh`.
+
 ### Corregido
 
 - En Windows, vigilar un log (`hawksift --log ...`) ya no impide que el programa que lo escribe
