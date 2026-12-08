@@ -6,7 +6,6 @@ import logging
 import os
 import signal
 import sys
-from collections.abc import Iterable, Mapping
 from types import FrameType
 from typing import NoReturn, cast
 
@@ -33,7 +32,8 @@ from hawksift.providers import (
 )
 from hawksift.services.analyzer import SOCAnalyzer
 from hawksift.services.candidates import CandidateSelector
-from hawksift.services.collector import collect_suspicious_logs
+from hawksift.services.correlation import LongTermCorrelator
+from hawksift.services.cycle import run_analysis_cycle
 from hawksift.services.heuristic import HeuristicFallbackAnalyzer
 from hawksift.services.monitor import WindowMonitor
 from hawksift.services.rollback import RollbackWorker
@@ -100,6 +100,39 @@ def _credentials(args: argparse.Namespace) -> Credentials:
     )
 
 
+def _add_long_term_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--long-window-hours",
+        type=_positive_float,
+        default=6.0,
+        help="horas que recuerda la correlación de ataques lentos y distribuidos (por defecto: 6)",
+    )
+    parser.add_argument(
+        "--slow-threshold",
+        type=_positive_integer,
+        default=10,
+        help="fallos SSH de una IP en la ventana larga para tratarla como ataque lento "
+        "(por defecto: 10)",
+    )
+    parser.add_argument(
+        "--campaign-min-ips",
+        type=_positive_integer,
+        default=10,
+        help="IPs distintas que fallan contra el mismo usuario SSH para tratarlas como "
+        "campaña distribuida (por defecto: 10)",
+    )
+
+
+def build_correlator(args: argparse.Namespace) -> LongTermCorrelator:
+    """Correlación larga con los flags de la CLI; la gracia es la ventana corta."""
+    return LongTermCorrelator(
+        long_window_seconds=args.long_window_hours * 3600,
+        slow_threshold=args.slow_threshold,
+        campaign_min_ips=args.campaign_min_ips,
+        grace_seconds=args.window_seconds,
+    )
+
+
 SUBCOMMANDS_EPILOG = (
     "Otros subcomandos: 'generate' crea escenarios sintéticos etiquetados para el banco "
     "de pruebas y 'evaluate' mide la detección sobre ellos (python -m hawksift.cli "
@@ -136,6 +169,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="segundos antes de reenviar una IP ya analizada (por defecto: --window-seconds)",
     )
+    _add_long_term_options(parser)
     parser.add_argument(
         "--min-severity",
         choices=[severity.value for severity in SeverityEnum],
@@ -152,20 +186,6 @@ def build_parser() -> argparse.ArgumentParser:
 def resolve_cooldown(args: argparse.Namespace) -> int:
     """Cooldown efectivo: el indicado o, por defecto, la ventana de análisis."""
     return int(args.cooldown_seconds or args.window_seconds)
-
-
-def run_analysis_cycle(
-    lines: Iterable[str],
-    selector: CandidateSelector,
-    analyzer: SOCAnalyzer,
-) -> Mapping[str, list[str]] | None:
-    """Agrupa la ventana, filtra candidatas y las envía una sola vez al analizador."""
-    candidates = selector.select(collect_suspicious_logs(lines))
-    if not candidates:
-        return None
-    result = analyzer.process(candidates)
-    selector.mark_sent(candidates)
-    return result
 
 
 def _shutdown_handler(
@@ -255,6 +275,7 @@ def build_evaluate_parser() -> argparse.ArgumentParser:
     parser.add_argument("--threshold", type=_positive_integer, default=3)
     parser.add_argument("--window-seconds", type=_positive_integer, default=60)
     parser.add_argument("--cooldown-seconds", type=_positive_integer, default=None)
+    _add_long_term_options(parser)
     parser.add_argument(
         "--min-severity",
         choices=[severity.value for severity in SeverityEnum],
@@ -283,6 +304,9 @@ def evaluate_main(argv: list[str]) -> int:
         threshold=args.threshold,
         window_seconds=args.window_seconds,
         cooldown_seconds=args.cooldown_seconds,
+        long_window_seconds=args.long_window_hours * 3600,
+        slow_threshold=args.slow_threshold,
+        campaign_min_ips=args.campaign_min_ips,
         min_severity=SeverityEnum(args.min_severity),
     )
     results = []
@@ -356,8 +380,9 @@ def watch_main(argv: list[str]) -> int:
     )
     rollback = RollbackWorker(database, firewall)
     tailer = LogTailer(args.log)
+    correlator = build_correlator(args)
     monitor = WindowMonitor(
-        lambda lines: run_analysis_cycle(lines, selector, analyzer),
+        lambda lines: run_analysis_cycle(lines, selector, analyzer, correlator),
         window_seconds=args.window_seconds,
     )
     rollback.start()
@@ -365,6 +390,7 @@ def watch_main(argv: list[str]) -> int:
     LOGGER.info("Vigilando archivo de logs", extra={"path": args.log})
     try:
         for line in tailer.follow(on_idle=monitor.tick):
+            correlator.observe(line)
             monitor.add_line(line)
     except (GracefulShutdown, KeyboardInterrupt):
         LOGGER.info("SOC desconectado")

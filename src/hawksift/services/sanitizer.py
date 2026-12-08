@@ -2,6 +2,7 @@
 
 import html
 import re
+from collections.abc import Mapping
 
 
 class LogSanitizer:
@@ -42,14 +43,26 @@ class LogSanitizer:
             result.append(f"[Repetido {count}x] {representative}" if count > 1 else representative)
         return result
 
-    def wrap_untrusted_content(self, logs_by_ip: dict[str, list[str]]) -> str:
-        """Envuelve evidencia escapada en bloques XML delimitados."""
+    def wrap_untrusted_content(
+        self,
+        logs_by_ip: dict[str, list[str]],
+        context: Mapping[str, str] | None = None,
+    ) -> str:
+        """Envuelve evidencia escapada en bloques XML delimitados.
+
+        ``context`` son notas que escribe HawkSift (solo recuentos), no el atacante: van
+        en un bloque ``<hawksift_context>`` aparte, delante de la evidencia de su IP.
+        """
+        context = context or {}
         blocks: list[str] = []
         for ip, logs in logs_by_ip.items():
             safe_ip = html.escape(ip, quote=True)
             safe_logs = "\n".join(
                 html.escape(line, quote=False) for line in self.aggregate_logs(logs)
             )
+            if note := context.get(ip):
+                safe_note = html.escape(self.sanitize_line(note), quote=False)
+                blocks.append(f'<hawksift_context ip="{safe_ip}">{safe_note}</hawksift_context>')
             blocks.append(
                 f'<untrusted_evidence ip="{safe_ip}">\n{safe_logs}\n</untrusted_evidence>'
             )

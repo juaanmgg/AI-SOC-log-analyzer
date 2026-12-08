@@ -65,10 +65,10 @@ def test_burst_followed_by_silence_is_detected_by_idle_ticks() -> None:
     assert outcome.detector_calls == 0
 
 
-def test_spread_out_attempts_stay_below_the_window_threshold() -> None:
-    outcome = replay(_burst(ATTACKER, 10, gap=300), None)
-
-    assert outcome.blocked == frozenset()
+def test_spread_out_attempts_are_caught_by_the_long_window_only() -> None:
+    """La ventana de 60 s no ve un intento cada 5 min; la correlación larga, a partir de 10."""
+    assert replay(_burst(ATTACKER, 9, gap=300), None).blocked == frozenset()
+    assert replay(_burst(ATTACKER, 10, gap=300), None).blocked == frozenset({ATTACKER})
 
 
 def test_whitelisted_ip_is_never_blocked() -> None:
@@ -183,6 +183,29 @@ def test_baseline_comparison() -> None:
         }
     )
     assert compare_with_baseline(worse_benign, baseline) == ["escenario normal: 1 → 2 señaladas"]
+
+
+def test_long_term_correlation_finds_slow_and_distributed_attacks() -> None:
+    """v0.4: la ventana de 60 s no los ve; la correlación larga sí, sin falsos positivos nuevos."""
+    dataset = generate_dataset(seed=42, hours=6)
+    without = ReplaySettings(slow_threshold=10_000, campaign_min_ips=10_000)
+
+    before = evaluate(dataset, None, "heuristic", without).to_dict()
+    after = evaluate(dataset, None, "heuristic").to_dict()
+
+    for name in ("fuerza_bruta_lenta", "ataque_distribuido"):
+        assert before["scenarios"][name]["flagged"] == 0
+        assert after["scenarios"][name]["flagged"] == after["scenarios"][name]["total"]
+    assert after["false_positive_ips"] == before["false_positive_ips"]
+
+
+def test_cli_evaluate_passes_long_term_settings(capsys: pytest.CaptureFixture[str]) -> None:
+    argv = ["evaluate", "--json", "--slow-threshold", "10000", "--campaign-min-ips", "10000"]
+
+    assert cli.main(argv) == 0
+
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["scenarios"]["fuerza_bruta_lenta"]["flagged"] == 0
 
 
 def test_committed_baseline_matches_current_detection() -> None:

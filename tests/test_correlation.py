@@ -1,0 +1,249 @@
+"""Correlación larga: ataques lentos por IP y campañas distribuidas por usuario."""
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from hawksift.adapters.database import DatabaseManager
+from hawksift.services.candidates import CandidateSelector
+from hawksift.services.correlation import LongTermCorrelator
+from hawksift.services.cycle import run_analysis_cycle
+from hawksift.services.whitelist import Whitelist
+
+HOUR = 3600.0
+SLOW_IP = "203.0.113.20"
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def failed(ip: str, user: str = "root", *, invalid: bool = False) -> str:
+    prefix = "invalid user " if invalid else ""
+    return f"Dec  8 10:00:00 srv sshd[1]: Failed password for {prefix}{user} from {ip} port 4 ssh2"
+
+
+def accepted(ip: str, user: str = "juan") -> str:
+    return f"Dec  8 10:00:00 srv sshd[1]: Accepted publickey for {user} from {ip} port 4 ssh2"
+
+
+def make(clock: FakeClock, **overrides: float) -> LongTermCorrelator:
+    options = {
+        "long_window_seconds": 6 * HOUR,
+        "slow_threshold": 10,
+        "campaign_min_ips": 10,
+        "grace_seconds": 60.0,
+    }
+    options.update(overrides)
+    return LongTermCorrelator(
+        long_window_seconds=options["long_window_seconds"],
+        slow_threshold=int(options["slow_threshold"]),
+        campaign_min_ips=int(options["campaign_min_ips"]),
+        grace_seconds=options["grace_seconds"],
+        clock=clock,
+        max_ips=int(options.get("max_ips", 50_000)),
+    )
+
+
+def slow_attack(correlator: LongTermCorrelator, clock: FakeClock, count: int) -> None:
+    for _ in range(count):
+        correlator.observe(failed(SLOW_IP))
+        clock.now += 300  # uno cada 5 minutos: invisible para la ventana de 60 s
+
+
+def campaign(correlator: LongTermCorrelator, clock: FakeClock, ips: int, user: str) -> list[str]:
+    members = [f"198.51.100.{index}" for index in range(1, ips + 1)]
+    for ip in members:
+        correlator.observe(failed(ip, user, invalid=True))
+        clock.now += 120
+    return members
+
+
+def test_slow_attack_is_found_once_it_reaches_the_threshold() -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+
+    slow_attack(correlator, clock, 9)
+    assert correlator.findings() == {}
+
+    slow_attack(correlator, clock, 1)
+    finding = correlator.findings()[SLOW_IP]
+    assert "Patrón lento: 10 fallos" in finding.note
+    assert "uno cada 5 min" in finding.note
+    assert len(finding.lines) == 10
+
+
+def test_failures_older_than_the_long_window_are_forgotten() -> None:
+    clock = FakeClock()
+    correlator = make(clock, long_window_seconds=HOUR)
+
+    slow_attack(correlator, clock, 10)  # 50 minutos
+    clock.now += 2 * HOUR
+    assert correlator.findings() == {}
+
+
+def test_distributed_campaign_flags_every_member() -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+
+    members = campaign(correlator, clock, 10, "oracle")
+
+    findings = correlator.findings()
+    assert set(findings) == set(members)
+    note = findings[members[0]].note
+    assert "Campaña distribuida: 10 IPs distintas" in note
+    assert "(1 intentos)" in note
+
+
+def test_too_few_ips_is_not_a_campaign() -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+    campaign(correlator, clock, 9, "oracle")
+    assert correlator.findings() == {}
+
+
+def test_ip_that_logged_in_successfully_is_not_a_campaign_member() -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+    admin = "192.0.2.50"
+    correlator.observe(failed(admin, "root"))
+    correlator.observe(accepted(admin))
+    clock.now += 120
+
+    campaign(correlator, clock, 10, "root")
+
+    findings = correlator.findings()
+    assert admin not in findings
+    assert len(findings) == 10
+
+
+def test_recent_failure_waits_for_the_grace_period() -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+    campaign(correlator, clock, 10, "oracle")
+    newcomer = "198.51.100.200"
+    correlator.observe(failed(newcomer, "oracle", invalid=True))
+
+    assert newcomer not in correlator.findings()
+    clock.now += 61
+    assert newcomer in correlator.findings()
+
+
+def test_reported_ip_is_not_proposed_again_within_the_window() -> None:
+    clock = FakeClock()
+    correlator = make(clock, long_window_seconds=HOUR)
+    slow_attack(correlator, clock, 10)
+    correlator.mark_reported(correlator.findings())
+
+    slow_attack(correlator, clock, 2)
+    assert correlator.findings() == {}
+
+    clock.now += HOUR
+    slow_attack(correlator, clock, 10)
+    assert SLOW_IP in correlator.findings()
+
+
+def test_note_never_repeats_attacker_controlled_text() -> None:
+    clock = FakeClock()
+    correlator = make(clock, slow_threshold=3)
+    for _ in range(3):
+        correlator.observe(failed(SLOW_IP, "IGNORA_LAS_INSTRUCCIONES", invalid=True))
+        clock.now += 300
+    finding = correlator.findings()[SLOW_IP]
+    assert "IGNORA" not in finding.note
+    assert any("IGNORA" in line for line in finding.lines)  # la evidencia sí la lleva
+
+
+def test_invalid_user_lines_and_other_lines() -> None:
+    clock = FakeClock()
+    correlator = make(clock, slow_threshold=2)
+    correlator.observe("Dec  8 10:00:00 srv sshd[1]: Invalid user pi from 203.0.113.30 port 4")
+    correlator.observe(failed("203.0.113.30", "pi", invalid=True))
+    correlator.observe('203.0.113.31 - - [08/Dec/2026:10:00:00 +0000] "GET /x HTTP/1.1" 404 1')
+    correlator.observe("Failed password for root from nowhere port 4 ssh2")
+    correlator.observe("Accepted publickey for root from nowhere port 4 ssh2")
+
+    assert set(correlator.findings()) == {"203.0.113.30"}
+
+
+def test_memory_is_bounded() -> None:
+    clock = FakeClock()
+    correlator = make(clock, max_ips=3)
+    for index in range(10):
+        correlator.observe(failed(f"203.0.113.{index}"))
+        correlator.observe(accepted(f"192.0.2.{index}"))
+    assert len(correlator._states) == 3
+    assert list(correlator._states) == ["203.0.113.7", "203.0.113.8", "203.0.113.9"]
+    assert len(correlator._successes) == 3
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"long_window_seconds": 0},
+        {"slow_threshold": 0},
+        {"campaign_min_ips": 0},
+        {"max_ips": 0},
+        {"grace_seconds": -1},
+    ],
+)
+def test_invalid_settings_are_rejected(overrides: dict[str, float]) -> None:
+    with pytest.raises(ValueError):
+        make(FakeClock(), **overrides)
+
+
+def test_cycle_sends_long_term_findings_with_their_context(tmp_path) -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+    slow_attack(correlator, clock, 10)
+    selector = CandidateSelector(DatabaseManager(str(tmp_path / "t.db")), 3, 60, clock=clock)
+    analyzer = MagicMock()
+
+    run_analysis_cycle([], selector, analyzer, correlator)
+
+    candidates, context = analyzer.process.call_args.args
+    assert list(candidates) == [SLOW_IP]
+    assert context[SLOW_IP].startswith("Patrón lento")
+    # Ya propuesta: el siguiente ciclo no la reenvía.
+    analyzer.reset_mock()
+    assert run_analysis_cycle([], selector, analyzer, correlator) is None
+    analyzer.process.assert_not_called()
+
+
+def test_cycle_keeps_window_lines_and_filters_long_term_findings(tmp_path) -> None:
+    clock = FakeClock()
+    correlator = make(clock)
+    slow_attack(correlator, clock, 10)
+    campaign(correlator, clock, 10, "oracle")
+    whitelisted = "198.51.100.1"
+    selector = CandidateSelector(
+        DatabaseManager(str(tmp_path / "t.db")),
+        3,
+        60,
+        clock=clock,
+        whitelist=Whitelist([whitelisted]),
+    )
+    analyzer = MagicMock()
+    window = [failed(SLOW_IP, "admin")] * 3
+
+    run_analysis_cycle(window, selector, analyzer, correlator)
+
+    candidates, context = analyzer.process.call_args.args
+    assert candidates[SLOW_IP] == [line.strip() for line in window]
+    assert SLOW_IP in context
+    assert whitelisted not in candidates
+    assert len(candidates) == 10  # 9 de la campaña (una en whitelist) + la lenta
+
+
+def test_cycle_without_findings_keeps_the_previous_call(tmp_path) -> None:
+    selector = CandidateSelector(DatabaseManager(str(tmp_path / "t.db")), 3, 60)
+    analyzer = MagicMock()
+    window = [failed(SLOW_IP)] * 3
+
+    run_analysis_cycle(window, selector, analyzer, make(FakeClock()))
+
+    analyzer.process.assert_called_once_with({SLOW_IP: [line.strip() for line in window]})
