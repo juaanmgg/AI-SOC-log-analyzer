@@ -187,9 +187,20 @@ ollama pull qwen3:8b
 python -m hawksift.cli --log /var/log/auth.log --llm ollama:qwen3:8b
 ```
 
-`qwen3:8b` es el modelo local medido en el [banco de pruebas](#evaluar-la-detección)
-(cabe en una GPU de 8 GB). Los modelos de 3–4B funcionan, pero a veces escriben mal la IP
-y esa respuesta se descarta.
+No hace falta una máquina potente. Niveles según el hardware, con las cifras del
+[banco de pruebas](#evaluar-la-detección) (semilla 42):
+
+| Nivel | `--llm` | Memoria (RAM o VRAM) | Precisión | Recall | Falsos positivos |
+| --- | --- | --- | --- | --- | --- |
+| Sin LLM | `heuristic` | Ninguna | 93,9 % | 100 % | 3 |
+| Mínimo | `ollama:phi4-mini` | ~3 GB, funciona sin GPU | 95,8 % | 100 % | 2 |
+| Recomendado | `ollama:qwen3:8b` | ~6 GB, mejor con GPU | 97,9 % | 100 % | 1 |
+
+Con `phi4-mini` en CPU (i7-13700H, sin GPU) cada respuesta tarda unos 7 s; en un VPS con
+2 vCPU será bastante más lento, pero el análisis no bloquea la vigilancia. `qwen3:8b`
+razona antes de responder y tarda unos 15 s por llamada incluso en una RTX 4070. Si
+prefieres no bloquear nunca a alguien legítimo aunque se escapen ataques,
+`ollama:llama3.2:3b` (~2,6 GB) no dio ningún falso positivo, con un recall del 91 %.
 
 Todos los proveedores salvo `groq` usan el mismo adaptador: `POST /chat/completions` con
 `response_format` de esquema JSON, y la respuesta se valida con Pydantic. Si la URL no es
@@ -313,6 +324,13 @@ Con un LLM local sobre el mismo conjunto:
 | `heuristic` (0.4) | 93,9 % | 100 % | 96,8 % | 3 | 0 | 0 |
 | `ollama:qwen3:4b-instruct` (0.4, RTX 4070) | 95,5 % | 91,3 % | 93,3 % | 2 | 31 | 6 |
 | `ollama:qwen3:8b` (0.4, RTX 4070) | 97,9 % | 100 % | 98,9 % | 1 | 31 | 0 |
+| `ollama:phi4-mini` (0.4, RTX 4070) | 95,8 % | 100 % | 97,9 % | 2 | 30 | 0 |
+| `ollama:phi4-mini` (0.4, solo CPU) | 95,8 % | 100 % | 97,9 % | 2 | 31 | 0 |
+| `ollama:qwen3.5:4b` (0.4, RTX 4070) | 95,8 % | 100 % | 97,9 % | 2 | 30 | 1 |
+| `ollama:gemma3:4b` (0.4, RTX 4070) | 95,7 % | 97,8 % | 96,8 % | 2 | 30 | 0 |
+| `ollama:llama3.2:3b` (0.4, RTX 4070) | 100 % | 91,3 % | 95,5 % | 0 | 32 | 0 |
+| `ollama:gemma3:1b` (0.4, RTX 4070) | 94,6 % | 76,1 % | 84,3 % | 2 | 31 | 0 |
+| `ollama:qwen2.5:3b` (0.4, RTX 4070) | 100 % | 13,0 % | 23,1 % | 0 | 34 | 0 |
 
 En la 0.3 el LLM quitaba los falsos positivos pero no veía los ataques lentos ni los
 distribuidos, porque no le llegaban. En la 0.4 le llegan, con una nota de contexto que le
@@ -321,6 +339,14 @@ permite juzgar IPs con solo una o dos líneas. El modelo de 4B escribía mal la 
 heurístico. Qwen3 8B no falla ninguna, detecta todos los ataques y deja un solo falso
 positivo (uno de los dos usuarios que se equivocan de contraseña). Tarda unos 15 s por
 llamada porque razona antes de responder; el banco completo, unos 7 minutos.
+
+Los modelos de 3–4B sin razonamiento hacen el banco en menos de un minuto con GPU
+(`phi4-mini` en unos 3,5 minutos solo con CPU) y quedan cerca: `phi4-mini` detecta todo
+con un falso positivo más que el 8B. `qwen3.5:4b` saca lo mismo pero tarda 16 minutos
+porque razona. `qwen2.5:3b` casi nunca marca nada. Con 80 IPs, una diferencia de un falso
+positivo está dentro del ruido: lo que más sube el recall es la correlación larga, no el
+tamaño del modelo. Las cifras de un mismo modelo pueden variar algo entre GPU y CPU
+(`llama3.2:3b` bajó al 82,6 % de recall en CPU).
 
 La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra empeora. Si
 un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:
