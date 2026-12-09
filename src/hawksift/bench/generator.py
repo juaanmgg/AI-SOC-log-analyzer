@@ -1,8 +1,11 @@
-"""Generador determinista de logs sintéticos con etiquetas de verdad.
+"""Deterministic generator of synthetic logs with ground-truth labels.
 
-Con la misma semilla produce exactamente los mismos ficheros, de modo que el conjunto
-sirve como prueba de regresión en la CI. Solo usa rangos de documentación (RFC 5737 y
-RFC 3849): nada de lo generado apunta a una máquina real.
+The same seed produces exactly the same files, so the dataset works as a regression test
+in CI. It only uses documentation ranges (RFC 5737 and RFC 3849): nothing generated
+points at a real machine.
+
+Scenario names and ``tipo`` values are part of the label format (``labels.jsonl``,
+``bench/baseline.json``) and stay in Spanish until the planned contract migration.
 """
 
 from __future__ import annotations
@@ -86,7 +89,7 @@ SCANNER_AGENTS = (
 
 @dataclass(frozen=True, order=True)
 class LogEvent:
-    """Una línea de log con su instante y el fichero al que pertenece."""
+    """A log line with its timestamp and the file it belongs to."""
 
     timestamp: datetime
     source: Source
@@ -95,7 +98,7 @@ class LogEvent:
 
 @dataclass(frozen=True)
 class Label:
-    """Verdad de una IP: a qué escenario pertenece y si es maliciosa."""
+    """Ground truth of an IP: which scenario it belongs to and whether it is malicious."""
 
     ip: str
     scenario: str
@@ -105,7 +108,7 @@ class Label:
 
 @dataclass
 class Dataset:
-    """Conjunto generado: eventos ordenados en el tiempo y una etiqueta por IP."""
+    """Generated dataset: time-ordered events and one label per IP."""
 
     seed: int
     start: datetime
@@ -118,7 +121,7 @@ class Dataset:
 
 
 class IPPool:
-    """Reparte IPs únicas y deterministas de los rangos de documentación."""
+    """Hands out unique, deterministic IPs from the documentation ranges."""
 
     def __init__(self, rng: random.Random) -> None:
         self._rng = rng
@@ -153,7 +156,7 @@ class _Context:
     duration: timedelta
 
     def instant(self, earliest: float = 0.0, latest: float = 1.0) -> datetime:
-        """Instante aleatorio entre dos fracciones de la duración total."""
+        """Random instant between two fractions of the total duration."""
         fraction = self.rng.uniform(earliest, latest)
         return self.start + timedelta(seconds=int(self.duration.total_seconds() * fraction))
 
@@ -162,10 +165,10 @@ class _Context:
         return self.start + self.duration
 
 
-# --- Formatos de línea -------------------------------------------------------------
+# --- Line formats ------------------------------------------------------------------
 
 
-# Abreviaturas fijas: ``%b`` depende del locale y el formato de syslog no.
+# Fixed abbreviations: ``%b`` depends on the locale and the syslog format doesn't.
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
@@ -205,13 +208,13 @@ def access_line(
     return f'{ip} - - [{stamp}] "{method} {path} HTTP/1.1" {status} {size} "-" "{agent}"'
 
 
-# --- Escenarios ----------------------------------------------------------------------
+# --- Scenarios -----------------------------------------------------------------------
 
 Emit = Callable[[datetime, Source, str], None]
 
 
 def scenario_normal_ssh(ctx: _Context, emit: Emit) -> list[Label]:
-    """Administradores que entran sin fallos o con un único error de contraseña."""
+    """Administrators who log in without failures or with a single wrong password."""
     labels = []
     for user in LEGIT_USERS:
         ip = ctx.pool.take()
@@ -227,10 +230,10 @@ def scenario_normal_ssh(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_usuario_despistado(ctx: _Context, emit: Emit) -> list[Label]:
-    """Usuarios legítimos que fallan 3-5 veces seguidas antes de acertar.
+    """Legitimate users who fail 3-5 times in a row before getting it right.
 
-    Es la trampa clásica de falsos positivos: por volumen parece fuerza bruta, pero
-    siempre es el mismo usuario existente y termina en un acceso correcto.
+    It is the classic false-positive trap: by volume it looks like brute force, but it is
+    always the same existing user and it ends in a successful login.
     """
     labels = []
     for user in ctx.rng.sample(LEGIT_USERS, 2):
@@ -245,7 +248,7 @@ def scenario_usuario_despistado(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_normal_web(ctx: _Context, emit: Emit) -> list[Label]:
-    """Visitantes que navegan el sitio; algunos piden un recurso que no existe."""
+    """Visitors browsing the site; some request a resource that does not exist."""
     labels = []
     for _ in range(25):
         ip = ctx.pool.take()
@@ -267,7 +270,7 @@ def scenario_normal_web(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_enlace_roto(ctx: _Context, emit: Emit) -> list[Label]:
-    """Un visitante legítimo que choca varias veces con enlaces rotos en un minuto."""
+    """A legitimate visitor who hits broken links several times within a minute."""
     ip = ctx.pool.take()
     agent = ctx.rng.choice(BROWSER_AGENTS)
     when = ctx.instant(0.1, 0.9)
@@ -280,7 +283,7 @@ def scenario_enlace_roto(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_fuerza_bruta_rapida(ctx: _Context, emit: Emit) -> list[Label]:
-    """Decenas de intentos SSH en un par de minutos desde una misma IP."""
+    """Dozens of SSH attempts within a couple of minutes from a single IP."""
     labels = []
     for _ in range(2):
         ip = ctx.pool.take()
@@ -296,7 +299,7 @@ def scenario_fuerza_bruta_rapida(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_fuerza_bruta_lenta(ctx: _Context, emit: Emit) -> list[Label]:
-    """Un intento cada 2-10 minutos durante toda la captura: invisible por ventana."""
+    """One attempt every 2-10 minutes for the whole capture: invisible to the window."""
     labels = []
     for _ in range(2):
         ip = ctx.pool.take()
@@ -310,7 +313,7 @@ def scenario_fuerza_bruta_lenta(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_ataque_distribuido(ctx: _Context, emit: Emit) -> list[Label]:
-    """Muchas IPs con 1-2 intentos cada una contra la misma lista de usuarios."""
+    """Many IPs with 1-2 attempts each against the same list of users."""
     labels = []
     targets = ctx.rng.sample(ATTACK_USERS, 4)
     for _ in range(40):
@@ -324,7 +327,7 @@ def scenario_ataque_distribuido(ctx: _Context, emit: Emit) -> list[Label]:
 
 
 def scenario_escaneo_web(ctx: _Context, emit: Emit) -> list[Label]:
-    """Ráfagas de peticiones a rutas sensibles con user-agent de escáner."""
+    """Bursts of requests to sensitive paths with a scanner user agent."""
     labels = []
     for _ in range(2):
         ip = ctx.pool.take()
@@ -357,13 +360,13 @@ def generate_dataset(
     start: datetime = DEFAULT_START,
     scenarios: Iterable[str] | None = None,
 ) -> Dataset:
-    """Genera un conjunto reproducible con los escenarios indicados (todos por defecto)."""
+    """Generates a reproducible dataset with the given scenarios (all by default)."""
     if hours <= 0:
-        raise ValueError("hours debe ser positivo")
+        raise ValueError("hours must be positive")
     names = list(scenarios) if scenarios is not None else list(SCENARIOS)
     unknown = [name for name in names if name not in SCENARIOS]
     if unknown:
-        raise ValueError(f"Escenarios desconocidos: {', '.join(unknown)}")
+        raise ValueError(f"Unknown scenarios: {', '.join(unknown)}")
 
     rng = random.Random(seed)
     duration = timedelta(hours=hours)
@@ -371,8 +374,8 @@ def generate_dataset(
     dataset = Dataset(seed=seed, start=start, duration=duration)
 
     def emit(when: datetime, source: Source, line: str) -> None:
-        # Los logs solo guardan segundos: así el conjunto en memoria y el leído de disco
-        # se reproducen igual.
+        # Logs only keep seconds: that way the in-memory dataset and the one read from
+        # disk replay the same.
         if when < ctx.end:
             dataset.events.append(LogEvent(when.replace(microsecond=0), source, line))
 
@@ -384,7 +387,7 @@ def generate_dataset(
 
 
 def write_dataset(dataset: Dataset, out_dir: str | Path) -> dict[str, Path]:
-    """Escribe ``auth.log``, ``access.log``, ``labels.jsonl`` y ``meta.json``."""
+    """Writes ``auth.log``, ``access.log``, ``labels.jsonl`` and ``meta.json``."""
     directory = Path(out_dir)
     directory.mkdir(parents=True, exist_ok=True)
     paths = {

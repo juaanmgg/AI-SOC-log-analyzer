@@ -1,4 +1,4 @@
-"""Motor local de contingencia para señales de alta certeza."""
+"""Local fallback engine for high-certainty signals."""
 
 import ipaddress
 import re
@@ -9,14 +9,14 @@ from hawksift.services.collector import WEB_ERROR_PATTERN
 
 
 class HeuristicFallbackAnalyzer:
-    """Clasifica firmas de ataque sin depender de un proveedor externo."""
+    """Classifies attack signatures without depending on an external provider."""
 
     _ssh_signature = re.compile(r"(failed password|invalid user)", re.IGNORECASE)
     _web_signature = re.compile(f"({WEB_ERROR_PATTERN})", re.IGNORECASE)
 
     def __init__(self, ssh_threshold: int = 3) -> None:
         if ssh_threshold <= 0:
-            raise ValueError("ssh_threshold debe ser positivo")
+            raise ValueError("ssh_threshold must be positive")
         self.ssh_threshold = ssh_threshold
 
     def analyze(self, logs_by_ip: Mapping[str, Sequence[str]]) -> ThreatReport:

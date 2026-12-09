@@ -1,4 +1,4 @@
-"""Configuración de logging estándar y JSON."""
+"""Standard and JSON logging configuration."""
 
 import json
 import logging
@@ -7,7 +7,7 @@ from typing import Any
 
 
 class JSONFormatter(logging.Formatter):
-    """Serializa registros con campos estándar y valores extra."""
+    """Serializes records with standard fields and extra values."""
 
     _reserved = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__)
 
@@ -31,10 +31,10 @@ class JSONFormatter(logging.Formatter):
 
 
 def setup_logging(level: str = "INFO", json_format: bool = False) -> None:
-    """Configura el logger raíz de forma idempotente."""
+    """Configures the root logger idempotently."""
     numeric_level = getattr(logging, level.upper(), None)
     if not isinstance(numeric_level, int):
-        raise ValueError(f"Nivel de logging inválido: {level}")
+        raise ValueError(f"Invalid logging level: {level}")
 
     root = logging.getLogger()
     root.setLevel(numeric_level)

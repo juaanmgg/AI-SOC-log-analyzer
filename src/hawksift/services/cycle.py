@@ -1,4 +1,4 @@
-"""Un ciclo de análisis: el mismo para la vigilancia y para el banco de pruebas."""
+"""One analysis cycle: the same for monitoring and for the benchmark."""
 
 from collections.abc import Iterable, Mapping
 
@@ -14,11 +14,11 @@ def run_analysis_cycle(
     analyzer: SOCAnalyzer,
     correlator: LongTermCorrelator | None = None,
 ) -> Mapping[str, list[str]] | None:
-    """Agrupa la ventana, añade lo que ve la correlación larga y lo analiza una vez.
+    """Groups the window, adds what the long correlation sees and analyzes it once.
 
-    Las IPs de la ventana corta conservan sus líneas; las de la correlación larga
-    aportan sus muestras y una nota de contexto. Ambas pasan por los mismos filtros
-    (whitelist, bloqueo vigente y cooldown).
+    Short-window IPs keep their lines; long-correlation IPs bring their samples and a
+    context note. Both go through the same filters (whitelist, active block and
+    cooldown).
     """
     candidates = selector.select(collect_suspicious_logs(lines))
     context: dict[str, str] = {}

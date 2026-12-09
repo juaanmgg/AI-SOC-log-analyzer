@@ -1,4 +1,4 @@
-"""Punto de entrada CLI del analizador modular."""
+"""CLI entry point of the modular analyzer."""
 
 import argparse
 import json
@@ -45,49 +45,47 @@ LOGGER = logging.getLogger(__name__)
 
 
 class GracefulShutdown(BaseException):
-    """Señal interna para salir del bucle principal con código cero.
+    """Internal signal to leave the main loop with exit code zero.
 
-    Hereda de ``BaseException``, como ``KeyboardInterrupt``, para que los
-    ``except Exception`` de los servicios (p. ej. el fallback del LLM) no la
-    traguen si SIGTERM llega mientras se procesa un ciclo.
+    It inherits from ``BaseException``, like ``KeyboardInterrupt``, so the services'
+    ``except Exception`` blocks (e.g. the LLM fallback) do not swallow it if SIGTERM
+    arrives while a cycle is being processed.
     """
 
 
 def _positive_integer(value: str) -> int:
     number = int(value)
     if number <= 0:
-        raise argparse.ArgumentTypeError("debe ser un entero positivo")
+        raise argparse.ArgumentTypeError("must be a positive integer")
     return number
 
 
 def _positive_float(value: str) -> float:
     number = float(value)
     if number <= 0:
-        raise argparse.ArgumentTypeError("debe ser un número positivo")
+        raise argparse.ArgumentTypeError("must be a positive number")
     return number
 
 
 LLM_HELP = (
-    "proveedor[:modelo]: heuristic (sin LLM), groq, ollama, lmstudio, openrouter o "
-    "custom (con --llm-url). Ej.: ollama:qwen3.5:9b, groq:openai/gpt-oss-120b"
+    "provider[:model]: heuristic (no LLM), groq, ollama, lmstudio, openrouter or "
+    "custom (with --llm-url). E.g.: ollama:qwen3.5:9b, groq:openai/gpt-oss-120b"
 )
 
 
 def _add_llm_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--groq-key", default=os.getenv("GROQ_API_KEY"))
-    parser.add_argument(
-        "--llm-url", help="URL base compatible con OpenAI; sustituye la del proveedor"
-    )
+    parser.add_argument("--llm-url", help="OpenAI-compatible base URL; replaces the provider's")
     parser.add_argument(
         "--llm-key",
         default=os.getenv("LLM_API_KEY"),
-        help="clave para proveedores distintos de Groq (o la variable LLM_API_KEY)",
+        help="key for providers other than Groq (or the LLM_API_KEY variable)",
     )
     parser.add_argument(
         "--llm-timeout",
         type=_positive_float,
         default=60.0,
-        help="segundos de espera por respuesta del LLM (por defecto: 60)",
+        help="seconds to wait for the LLM's response (default: 60)",
     )
 
 
@@ -105,26 +103,26 @@ def _add_long_term_options(parser: argparse.ArgumentParser) -> None:
         "--long-window-hours",
         type=_positive_float,
         default=6.0,
-        help="horas que recuerda la correlación de ataques lentos y distribuidos (por defecto: 6)",
+        help="hours remembered by the slow and distributed attack correlation (default: 6)",
     )
     parser.add_argument(
         "--slow-threshold",
         type=_positive_integer,
         default=10,
-        help="fallos SSH de una IP en la ventana larga para tratarla como ataque lento "
-        "(por defecto: 10)",
+        help="SSH failures from one IP in the long window to treat it as a slow attack "
+        "(default: 10)",
     )
     parser.add_argument(
         "--campaign-min-ips",
         type=_positive_integer,
         default=10,
-        help="IPs distintas que fallan contra el mismo usuario SSH para tratarlas como "
-        "campaña distribuida (por defecto: 10)",
+        help="distinct IPs failing against the same SSH user to treat them as a "
+        "distributed campaign (default: 10)",
     )
 
 
 def build_correlator(args: argparse.Namespace) -> LongTermCorrelator:
-    """Correlación larga con los flags de la CLI; la gracia es la ventana corta."""
+    """Long correlation from the CLI flags; the grace period is the short window."""
     return LongTermCorrelator(
         long_window_seconds=args.long_window_hours * 3600,
         slow_threshold=args.slow_threshold,
@@ -134,16 +132,16 @@ def build_correlator(args: argparse.Namespace) -> LongTermCorrelator:
 
 
 SUBCOMMANDS_EPILOG = (
-    "Otros subcomandos: 'generate' crea escenarios sintéticos etiquetados para el banco "
-    "de pruebas y 'evaluate' mide la detección sobre ellos (python -m hawksift.cli "
-    "<subcomando> --help). Sin subcomando, o con 'watch', se vigila el log indicado con --log."
+    "Other subcommands: 'generate' creates labeled synthetic scenarios for the benchmark "
+    "and 'evaluate' measures detection on them (python -m hawksift.cli <subcommand> "
+    "--help). Without a subcommand, or with 'watch', it monitors the log given with --log."
 )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m hawksift.cli",
-        description="SOC Log Analyzer modular",
+        description="Modular SOC log analyzer",
         epilog=SUBCOMMANDS_EPILOG,
     )
     parser.add_argument("--log", required=True)
@@ -151,14 +149,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--llm",
         type=parse_llm_spec,
         default=LLMSpec("groq"),
-        help=f"{LLM_HELP} (por defecto: groq)",
+        help=f"{LLM_HELP} (default: groq)",
     )
     _add_llm_options(parser)
     parser.add_argument("--whitelist", default="whitelist.txt")
     parser.add_argument(
         "--db",
         default="threat_intel.db",
-        help="ruta de la base de datos SQLite (por defecto: threat_intel.db)",
+        help="path of the SQLite database (default: threat_intel.db)",
     )
     parser.add_argument("--ban-time", type=_positive_integer, default=24)
     parser.add_argument("--threshold", type=_positive_integer, default=3)
@@ -167,14 +165,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--cooldown-seconds",
         type=_positive_integer,
         default=None,
-        help="segundos antes de reenviar una IP ya analizada (por defecto: --window-seconds)",
+        help="seconds before resending an IP already analyzed (default: --window-seconds)",
     )
     _add_long_term_options(parser)
     parser.add_argument(
         "--min-severity",
         choices=[severity.value for severity in SeverityEnum],
         default=SeverityEnum.MEDIA.value,
-        help="severidad mínima para bloquear (por defecto: Media)",
+        help="minimum severity to block: Baja (low), Media (medium), Alta (high) or "
+        "Crítica (critical) (default: Media)",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--auto-block", action="store_true")
@@ -184,7 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def resolve_cooldown(args: argparse.Namespace) -> int:
-    """Cooldown efectivo: el indicado o, por defecto, la ventana de análisis."""
+    """Effective cooldown: the one given or, by default, the analysis window."""
     return int(args.cooldown_seconds or args.window_seconds)
 
 
@@ -194,7 +193,7 @@ def _shutdown_handler(
     worker: RollbackWorker,
 ) -> NoReturn:
     LOGGER.info(
-        "Apagado en progreso",
+        "Shutting down",
         extra={"signal": signal.Signals(signum).name},
     )
     worker.stop()
@@ -202,7 +201,7 @@ def _shutdown_handler(
 
 
 def install_signal_handlers(worker: RollbackWorker) -> dict[signal.Signals, signal.Handlers]:
-    """Registra SIGINT/SIGTERM y devuelve los handlers anteriores."""
+    """Installs SIGINT/SIGTERM handlers and returns the previous ones."""
     previous: dict[signal.Signals, signal.Handlers] = {}
 
     def handler(signum: int, frame: FrameType | None) -> None:
@@ -214,7 +213,7 @@ def install_signal_handlers(worker: RollbackWorker) -> dict[signal.Signals, sign
 
 
 def restore_signal_handlers(previous: dict[signal.Signals, signal.Handlers]) -> None:
-    """Restaura handlers previos al finalizar la CLI."""
+    """Restores the previous handlers when the CLI finishes."""
     for signum, handler in previous.items():
         signal.signal(signum, handler)
 
@@ -223,30 +222,30 @@ def build_generate_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m hawksift.cli generate",
         description=(
-            "Genera auth.log, access.log y sus etiquetas (labels.jsonl) con escenarios "
-            "sintéticos reproducibles: misma semilla, mismos ficheros."
+            "Generates auth.log, access.log and their labels (labels.jsonl) with "
+            "reproducible synthetic scenarios: same seed, same files."
         ),
     )
-    parser.add_argument("--out", required=True, help="directorio de salida")
-    parser.add_argument("--seed", type=int, default=42, help="semilla (por defecto: 42)")
+    parser.add_argument("--out", required=True, help="output directory")
+    parser.add_argument("--seed", type=int, default=42, help="seed (default: 42)")
     parser.add_argument(
         "--hours",
         type=_positive_float,
         default=6.0,
-        help="duración simulada en horas (por defecto: 6)",
+        help="simulated duration in hours (default: 6)",
     )
     return parser
 
 
 def generate_main(argv: list[str]) -> int:
-    """Subcomando ``generate``: escribe un conjunto sintético etiquetado."""
+    """``generate`` subcommand: writes a labeled synthetic dataset."""
     args = build_generate_parser().parse_args(argv)
     dataset = generate_dataset(seed=args.seed, hours=args.hours)
     paths = write_dataset(dataset, args.out)
     malicious = sum(label.malicious for label in dataset.labels)
     print(
-        f"Generadas {len(dataset.events)} líneas y {len(dataset.labels)} IPs etiquetadas "
-        f"({malicious} maliciosas) en {paths['meta'].parent}"
+        f"Generated {len(dataset.events)} lines and {len(dataset.labels)} labeled IPs "
+        f"({malicious} malicious) in {paths['meta'].parent}"
     )
     return 0
 
@@ -255,21 +254,21 @@ def build_evaluate_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m hawksift.cli evaluate",
         description=(
-            "Reproduce un conjunto etiquetado por el mismo pipeline que la vigilancia, sin "
-            "firewall ni red, y calcula precisión, recall y falsos positivos por IP."
+            "Replays a labeled dataset through the same pipeline as monitoring, without "
+            "firewall or network, and computes precision, recall and false positives per IP."
         ),
     )
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--dataset", help="directorio escrito con 'generate'")
+    source.add_argument("--dataset", help="directory written with 'generate'")
     source.add_argument(
-        "--seed", type=int, default=42, help="sin --dataset, genera uno con esta semilla"
+        "--seed", type=int, default=42, help="without --dataset, generates one with this seed"
     )
     parser.add_argument("--hours", type=_positive_float, default=6.0)
     parser.add_argument(
         "--llm",
         type=parse_llm_spec,
         action="append",
-        help=f"{LLM_HELP}. Repítelo para comparar varios (por defecto: heuristic, sin red)",
+        help=f"{LLM_HELP}. Repeat it to compare several (default: heuristic, no network)",
     )
     _add_llm_options(parser)
     parser.add_argument("--threshold", type=_positive_integer, default=3)
@@ -281,20 +280,20 @@ def build_evaluate_parser() -> argparse.ArgumentParser:
         choices=[severity.value for severity in SeverityEnum],
         default=SeverityEnum.MEDIA.value,
     )
-    parser.add_argument("--json", action="store_true", help="salida en JSON")
+    parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument(
-        "--baseline", help="falla (código 1) si alguna cifra empeora respecto a este JSON"
+        "--baseline", help="fails (exit code 1) if any figure is worse than in this JSON"
     )
-    parser.add_argument("--write-baseline", help="guarda el resultado como nuevo baseline")
+    parser.add_argument("--write-baseline", help="saves the result as the new baseline")
     return parser
 
 
 def evaluate_main(argv: list[str]) -> int:
-    """Subcomando ``evaluate``: mide uno o varios analizadores y compara con un baseline."""
+    """``evaluate`` subcommand: measures one or more analyzers and compares with a baseline."""
     args = build_evaluate_parser().parse_args(argv)
     specs: list[LLMSpec] = args.llm or [LLMSpec("heuristic")]
     if len(specs) > 1 and (args.baseline or args.write_baseline):
-        raise SystemExit("--baseline y --write-baseline admiten un solo --llm")
+        raise SystemExit("--baseline and --write-baseline accept a single --llm")
     dataset = (
         load_dataset(args.dataset)
         if args.dataset
@@ -332,7 +331,7 @@ def evaluate_main(argv: list[str]) -> int:
         with open(args.baseline, encoding="utf-8") as handle:
             regressions = compare_with_baseline(summary, json.load(handle))
         if regressions:
-            print("\nRegresión respecto al baseline:", file=sys.stderr)
+            print("\nRegression compared to the baseline:", file=sys.stderr)
             for regression in regressions:
                 print(f"  - {regression}", file=sys.stderr)
             return 1
@@ -340,7 +339,7 @@ def evaluate_main(argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Despacha subcomandos; sin subcomando se mantiene la vigilancia de siempre."""
+    """Dispatches subcommands; without one it keeps the usual monitoring."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments[:1] == ["generate"]:
         return generate_main(arguments[1:])
@@ -352,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def watch_main(argv: list[str]) -> int:
-    """Vigila un log, analiza la ventana y aplica la respuesta configurada."""
+    """Monitors a log, analyzes the window and applies the configured response."""
     args = build_parser().parse_args(argv)
     setup_logging(json_format=args.json_logs)
     detector = build_detector(args.llm, _credentials(args))
@@ -387,13 +386,13 @@ def watch_main(argv: list[str]) -> int:
     )
     rollback.start()
     previous_handlers = install_signal_handlers(rollback)
-    LOGGER.info("Vigilando archivo de logs", extra={"path": args.log})
+    LOGGER.info("Monitoring log file", extra={"path": args.log})
     try:
         for line in tailer.follow(on_idle=monitor.tick):
             correlator.observe(line)
             monitor.add_line(line)
     except (GracefulShutdown, KeyboardInterrupt):
-        LOGGER.info("SOC desconectado")
+        LOGGER.info("SOC stopped")
     finally:
         rollback.stop()
         restore_signal_handlers(previous_handlers)

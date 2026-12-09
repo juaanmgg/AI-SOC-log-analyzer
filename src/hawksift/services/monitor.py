@@ -1,4 +1,4 @@
-"""Ventana deslizante de líneas y disparo periódico del análisis."""
+"""Sliding window of lines and periodic triggering of the analysis."""
 
 import logging
 import time
@@ -11,16 +11,16 @@ DEFAULT_INTERVAL = 10.0
 
 
 class WindowMonitor:
-    """Mantiene las líneas de los últimos ``window_seconds`` y las analiza cada ``interval``.
+    """Keeps the lines of the last ``window_seconds`` and analyzes them every ``interval``.
 
-    Por defecto ``interval`` es 10 s o la mitad de la ventana si es más corta.
+    By default ``interval`` is 10 s, or half the window if that is shorter.
 
-    ``tick()`` debe llamarse también cuando no llegan líneas (el ``LogTailer`` lo hace
-    al quedar inactivo): si no, un ataque que llega de golpe y va seguido de silencio
-    no se analizaría nunca.
+    ``tick()`` must also be called when no lines arrive (``LogTailer`` does it when it
+    goes idle): otherwise an attack that arrives all at once followed by silence would
+    never be analyzed.
 
-    Un ciclo que falla se registra y no detiene la vigilancia: se reintenta pasado
-    ``interval`` con las líneas que sigan en la ventana.
+    A failing cycle is logged and does not stop monitoring: it is retried after
+    ``interval`` with the lines still in the window.
     """
 
     def __init__(
@@ -31,13 +31,13 @@ class WindowMonitor:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if interval is None:
-            # Cada línea debe analizarse antes de salir de la ventana: con un intervalo
-            # fijo de 10 s, una ventana más corta no llegaba a analizar nada.
+            # Every line must be analyzed before it leaves the window: with a fixed 10 s
+            # interval, a shorter window never got to analyze anything.
             interval = min(DEFAULT_INTERVAL, window_seconds / 2)
         if window_seconds <= 0 or interval <= 0:
-            raise ValueError("window_seconds e interval deben ser positivos")
+            raise ValueError("window_seconds and interval must be positive")
         if interval > window_seconds:
-            raise ValueError("interval no puede superar window_seconds")
+            raise ValueError("interval cannot exceed window_seconds")
         self._cycle = cycle
         self.window_seconds = window_seconds
         self.interval = interval
@@ -46,12 +46,12 @@ class WindowMonitor:
         self._last_check = clock()
 
     def add_line(self, line: str) -> None:
-        """Añade una línea a la ventana y comprueba si toca analizar."""
+        """Adds a line to the window and checks whether it is time to analyze."""
         self._recent.append((self._clock(), line))
         self.tick()
 
     def tick(self) -> None:
-        """Descarta líneas fuera de la ventana y lanza el análisis si toca."""
+        """Drops lines outside the window and runs the analysis when it is due."""
         now = self._clock()
         while self._recent and now - self._recent[0][0] > self.window_seconds:
             self._recent.popleft()
@@ -63,6 +63,6 @@ class WindowMonitor:
         try:
             self._cycle([line for _, line in self._recent])
         except Exception:
-            LOGGER.exception("Fallo en el ciclo de análisis; la vigilancia continúa")
-            # Se cuenta desde el final: un ciclo lento que falla se repetiría sin pausa.
+            LOGGER.exception("Analysis cycle failed; monitoring continues")
+            # Count from the end: a slow failing cycle would otherwise repeat without a pause.
             self._last_check = self._clock()

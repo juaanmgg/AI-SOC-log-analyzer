@@ -1,4 +1,4 @@
-"""Adaptadores de firewall soportados."""
+"""Supported firewall adapters."""
 
 from hawksift.adapters.firewall.base import FirewallAdapter
 from hawksift.adapters.firewall.netsh import NetshAdapter

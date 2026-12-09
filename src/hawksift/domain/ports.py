@@ -1,4 +1,4 @@
-"""Puertos del dominio: lo que los servicios esperan de la infraestructura."""
+"""Domain ports: what the services expect from the infrastructure."""
 
 from typing import Protocol
 
@@ -6,6 +6,6 @@ from hawksift.domain.models import ThreatReport
 
 
 class ThreatDetector(Protocol):
-    """Clasifica evidencia ya saneada y devuelve un informe validado."""
+    """Classifies already sanitized evidence and returns a validated report."""
 
     def analyze(self, evidence: str) -> ThreatReport: ...

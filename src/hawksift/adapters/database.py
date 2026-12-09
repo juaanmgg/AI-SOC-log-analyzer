@@ -1,4 +1,4 @@
-"""Persistencia SQLite de amenazas."""
+"""SQLite persistence of threats."""
 
 import ipaddress
 import sqlite3
@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 
 class DatabaseManager:
-    """Gestiona el ciclo de vida de amenazas en SQLite."""
+    """Manages the threat lifecycle in SQLite."""
 
     def __init__(self, db_path: str = "threat_intel.db") -> None:
         self.db_path = db_path
@@ -67,7 +67,7 @@ class DatabaseManager:
                 )
 
     def ip_bloqueada_activa(self, ip: str) -> bool:
-        """Indica si la IP tiene un bloqueo activo y no expirado."""
+        """Tells whether the IP has an active, unexpired block."""
         try:
             ip = str(ipaddress.ip_address(ip))
         except ValueError:

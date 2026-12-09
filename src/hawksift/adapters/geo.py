@@ -1,4 +1,4 @@
-"""Proveedor GeoIP HTTPS con reintentos y caché concurrente."""
+"""HTTPS GeoIP provider with retries and a thread-safe cache."""
 
 import ipaddress
 import logging
@@ -14,15 +14,15 @@ LOGGER = logging.getLogger(__name__)
 
 
 class GeoIPProvider(ABC):
-    """Interfaz para resolver el país de una dirección IP."""
+    """Interface to resolve the country of an IP address."""
 
     @abstractmethod
     def get_country(self, ip: str) -> str:
-        """Devuelve el país o ``Desconocido`` si no se puede resolver."""
+        """Returns the country, or ``Desconocido`` (unknown) if it cannot be resolved."""
 
 
 class HTTPXGeoIPAdapter(GeoIPProvider):
-    """Consulta un proveedor GeoIP sobre HTTPS y cachea resultados."""
+    """Queries a GeoIP provider over HTTPS and caches the results."""
 
     def __init__(
         self,
@@ -31,9 +31,9 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
         client: httpx.Client | None = None,
     ) -> None:
         if not base_url.startswith("https://"):
-            raise ValueError("El proveedor GeoIP debe usar HTTPS")
+            raise ValueError("The GeoIP provider must use HTTPS")
         if ttl_seconds < 0:
-            raise ValueError("El TTL debe ser no negativo")
+            raise ValueError("The TTL must not be negative")
         self.base_url = base_url.rstrip("/")
         self.ttl_seconds = ttl_seconds
         self._client = client or httpx.Client(timeout=3.0, verify=True)
@@ -52,7 +52,7 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
         response.raise_for_status()
         payload: Any = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("La respuesta GeoIP no es un objeto JSON")
+            raise ValueError("The GeoIP response is not a JSON object")
         country = payload.get("country")
         return country if isinstance(country, str) and country else "Desconocido"
 
@@ -60,7 +60,7 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
         try:
             normalized_ip = str(ipaddress.ip_address(ip))
         except ValueError:
-            LOGGER.warning("IP inválida para GeoIP: %s", ip)
+            LOGGER.warning("Invalid IP for GeoIP: %s", ip)
             return "Desconocido"
 
         now = time.monotonic()
@@ -72,7 +72,7 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
         try:
             country = self._fetch_country(normalized_ip)
         except (httpx.HTTPError, ValueError):
-            LOGGER.warning("No se pudo resolver GeoIP para %s tras los reintentos", normalized_ip)
+            LOGGER.warning("Could not resolve GeoIP for %s after retrying", normalized_ip)
             country = "Desconocido"
 
         with self._cache_lock:
@@ -80,7 +80,7 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
         return country
 
     def close(self) -> None:
-        """Cierra el cliente HTTP creado por el adaptador."""
+        """Closes the HTTP client created by the adapter."""
         if self._owns_client:
             self._client.close()
 

@@ -1,9 +1,9 @@
-"""Evaluación de la detección sobre un conjunto etiquetado.
+"""Evaluation of detection on a labeled dataset.
 
-Los logs se reproducen por el **mismo pipeline** que la vigilancia (colector, selector de
-candidatas, ``SOCAnalyzer`` con bloqueo automático) con un reloj simulado, un firewall que
-solo anota y una base de datos temporal. Una IP cuenta como detectada si el pipeline la
-habría bloqueado con ``--auto-block``.
+The logs are replayed through the **same pipeline** as monitoring (collector, candidate
+selector, ``SOCAnalyzer`` with automatic blocking) with a simulated clock, a firewall that
+only takes notes and a temporary database. An IP counts as detected if the pipeline would
+have blocked it with ``--auto-block``.
 """
 
 from __future__ import annotations
@@ -48,19 +48,19 @@ _ACCESS_TIME = re.compile(
 _TOLERANCE = 1e-9
 
 
-# --- Carga de un conjunto escrito con ``generate`` -------------------------------------
+# --- Loading a dataset written with ``generate`` ---------------------------------------
 
 
 def _parse_time(line: str, source: Source, year: int) -> datetime:
     if source == "auth":
         match = _SYSLOG_TIME.match(line)
         if match is None:
-            raise ValueError("línea de auth.log sin fecha de syslog")
+            raise ValueError("auth.log line without a syslog date")
         year_value = year
     else:
         match = _ACCESS_TIME.search(line)
         if match is None:
-            raise ValueError("línea de access.log sin fecha")
+            raise ValueError("access.log line without a date")
         year_value = int(match["year"])
     return datetime(
         year_value,
@@ -74,7 +74,7 @@ def _parse_time(line: str, source: Source, year: int) -> datetime:
 
 
 def load_dataset(directory: str | Path) -> Dataset:
-    """Lee un conjunto escrito por ``write_dataset`` (logs, etiquetas y ``meta.json``)."""
+    """Reads a dataset written by ``write_dataset`` (logs, labels and ``meta.json``)."""
     root = Path(directory)
     meta = json.loads((root / "meta.json").read_text(encoding="utf-8"))
     start = datetime.fromisoformat(meta["start"])
@@ -96,11 +96,11 @@ def load_dataset(directory: str | Path) -> Dataset:
     return dataset
 
 
-# --- Reproducción por el pipeline real ---------------------------------------------------
+# --- Replay through the real pipeline -----------------------------------------------------
 
 
 class SimulatedClock:
-    """Reloj que avanza al ritmo de las marcas de tiempo de los logs."""
+    """Clock that advances with the timestamps of the logs."""
 
     def __init__(self, now: float = 0.0) -> None:
         self.now = now
@@ -110,7 +110,7 @@ class SimulatedClock:
 
 
 class RecordingFirewall(FirewallAdapter):
-    """Firewall que no toca el sistema: anota qué IPs se habrían bloqueado."""
+    """Firewall that does not touch the system: it notes which IPs would have been blocked."""
 
     def __init__(self) -> None:
         self.blocked: list[str] = []
@@ -124,17 +124,17 @@ class RecordingFirewall(FirewallAdapter):
 
 
 class OfflineGeoIP(GeoIPProvider):
-    """GeoIP que no sale a la red: la evaluación no envía datos fuera."""
+    """GeoIP that never goes to the network: the evaluation sends no data out."""
 
     def get_country(self, ip: str) -> str:
-        return "Desconocido"
+        return "Desconocido"  # same "unknown" value as HTTPXGeoIPAdapter
 
 
 class CountingDetector:
-    """Envuelve un detector para contar llamadas y fallos.
+    """Wraps a detector to count calls and failures.
 
-    Un fallo del LLM hace que ``SOCAnalyzer`` use el motor heurístico: sin contarlos, una
-    evaluación con el LLM caído parecería una evaluación del LLM.
+    An LLM failure makes ``SOCAnalyzer`` use the heuristic engine: without counting them,
+    an evaluation with the LLM down would look like an evaluation of the LLM.
     """
 
     def __init__(self, inner: ThreatDetector) -> None:
@@ -153,12 +153,12 @@ class CountingDetector:
 
 @dataclass(frozen=True)
 class ReplaySettings:
-    """Los mismos parámetros que la vigilancia, con sus valores por defecto."""
+    """The same parameters as monitoring, with their defaults."""
 
     threshold: int = 3
     window_seconds: int = 60
     cooldown_seconds: int | None = None
-    interval_seconds: float | None = None  # None: el mismo valor por defecto que la vigilancia
+    interval_seconds: float | None = None  # None: the same default as monitoring
     long_window_seconds: float = 6 * 3600.0
     slow_threshold: int = 10
     campaign_min_ips: int = 10
@@ -179,7 +179,7 @@ def replay(
     detector: ThreatDetector | None,
     settings: ReplaySettings | None = None,
 ) -> ReplayOutcome:
-    """Reproduce los eventos y devuelve las IPs que el pipeline habría bloqueado."""
+    """Replays the events and returns the IPs the pipeline would have blocked."""
     settings = settings or ReplaySettings()
     if not events:
         return ReplayOutcome(frozenset(), 0, 0)
@@ -233,7 +233,7 @@ def replay(
         next_tick = clock.now + interval
         for event in events:
             moment = event.timestamp.timestamp()
-            # Ticks de inactividad, como los que dispara el tailer cuando no llegan líneas.
+            # Idle ticks, like the ones the tailer triggers when no lines arrive.
             while next_tick < moment:
                 clock.now = next_tick
                 monitor.tick()
@@ -251,7 +251,7 @@ def replay(
     return ReplayOutcome(frozenset(firewall.blocked), cycles, counting.calls, counting.failures)
 
 
-# --- Métricas ---------------------------------------------------------------------------
+# --- Metrics ----------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -264,7 +264,7 @@ class ScenarioResult:
 
 @dataclass
 class EvaluationResult:
-    """Cifras por IP: una IP maliciosa señalada es un acierto; una legítima, un falso positivo."""
+    """Per-IP figures: a flagged malicious IP is a hit; a flagged legitimate one, a false positive."""
 
     detector: str
     true_positives: int
@@ -279,7 +279,7 @@ class EvaluationResult:
 
     @property
     def precision(self) -> float:
-        """Sin ninguna IP señalada no hay falsas alarmas: vale 1."""
+        """With no flagged IP there are no false alarms: it is 1."""
         flagged = self.true_positives + self.false_positives
         return self.true_positives / flagged if flagged else 1.0
 
@@ -318,7 +318,7 @@ class EvaluationResult:
 
 
 def score(labels: Sequence[Label], flagged: Iterable[str], detector: str = "") -> EvaluationResult:
-    """Compara las IPs señaladas con las etiquetas."""
+    """Compares the flagged IPs with the labels."""
     flagged_set = set(flagged)
     by_scenario: dict[str, list[Label]] = {}
     for label in labels:
@@ -352,7 +352,7 @@ def evaluate(
     name: str,
     settings: ReplaySettings | None = None,
 ) -> EvaluationResult:
-    """Reproduce el conjunto y calcula sus métricas."""
+    """Replays the dataset and computes its metrics."""
     outcome = replay(dataset.events, detector, settings)
     result = score(dataset.labels, outcome.blocked, name)
     result.analysis_cycles = outcome.analysis_cycles
@@ -361,38 +361,38 @@ def evaluate(
     return result
 
 
-# --- Informe y regresión ------------------------------------------------------------------
+# --- Report and regression ----------------------------------------------------------------
 
 
 def format_report(result: EvaluationResult) -> str:
-    """Tabla legible en la terminal."""
+    """Table readable in the terminal."""
     malicious = result.true_positives + result.false_negatives
     benign = result.false_positives + result.true_negatives
     lines = [
-        f"Evaluación con «{result.detector}»: {malicious + benign} IPs, {malicious} maliciosas",
+        f'Evaluation with "{result.detector}": {malicious + benign} IPs, {malicious} malicious',
         "",
-        f"  Precisión          {result.precision:6.1%}",
+        f"  Precision          {result.precision:6.1%}",
         f"  Recall             {result.recall:6.1%}",
         f"  F1                 {result.f1:6.1%}",
-        f"  Falsos positivos   {result.false_positives:>6}  "
-        f"({result.false_positive_rate:.1%} de las IPs legítimas)",
-        f"  Ciclos analizados  {result.analysis_cycles:>6}",
-        f"  Llamadas al LLM    {result.detector_calls:>6}",
-        f"  Fallos del LLM     {result.detector_failures:>6}  (en esos ciclos decidió el motor "
-        "heurístico)",
+        f"  False positives    {result.false_positives:>6}  "
+        f"({result.false_positive_rate:.1%} of the legitimate IPs)",
+        f"  Analyzed cycles    {result.analysis_cycles:>6}",
+        f"  LLM calls          {result.detector_calls:>6}",
+        f"  LLM failures       {result.detector_failures:>6}  (the heuristic engine decided in "
+        "those cycles)",
         "",
-        f"  {'Escenario':<22}{'Tipo':<12}{'IPs':>5}{'Señaladas':>11}",
+        f"  {'Scenario':<22}{'Type':<12}{'IPs':>5}{'Flagged':>11}",
     ]
     for item in result.scenarios:
-        kind = "maliciosa" if item.malicious else "legítima"
+        kind = "malicious" if item.malicious else "legitimate"
         lines.append(f"  {item.scenario:<22}{kind:<12}{item.total:>5}{item.flagged:>11}")
     if result.false_positive_ips:
-        lines += ["", "  Falsos positivos: " + ", ".join(result.false_positive_ips)]
+        lines += ["", "  False positives: " + ", ".join(result.false_positive_ips)]
     return "\n".join(lines)
 
 
 def compare_with_baseline(result: Mapping[str, Any], baseline: Mapping[str, Any]) -> list[str]:
-    """Devuelve las cifras que empeoran respecto al baseline (vacía si ninguna)."""
+    """Returns the figures that are worse than the baseline (empty if none)."""
     regressions: list[str] = []
     for metric in ("precision", "recall"):
         if result[metric] < baseline[metric] - _TOLERANCE:
@@ -404,7 +404,7 @@ def compare_with_baseline(result: Mapping[str, Any], baseline: Mapping[str, Any]
     for name, expected in baseline.get("scenarios", {}).items():
         current = result["scenarios"].get(name)
         if current is None:
-            regressions.append(f"escenario {name}: ya no aparece en el conjunto")
+            regressions.append(f"scenario {name}: no longer in the dataset")
             continue
         worse = (
             current["flagged"] < expected["flagged"]
@@ -413,23 +413,23 @@ def compare_with_baseline(result: Mapping[str, Any], baseline: Mapping[str, Any]
         )
         if worse:
             regressions.append(
-                f"escenario {name}: {expected['flagged']} → {current['flagged']} señaladas"
+                f"scenario {name}: {expected['flagged']} → {current['flagged']} flagged"
             )
     return regressions
 
 
 def format_comparison(results: Sequence[EvaluationResult]) -> str:
-    """Tabla compacta para comparar varios analizadores sobre el mismo conjunto."""
-    width = max(len("Analizador"), *(len(result.detector) for result in results)) + 2
+    """Compact table to compare several analyzers on the same dataset."""
+    width = max(len("Analyzer"), *(len(result.detector) for result in results)) + 2
     lines = [
-        "Comparativa",
-        f"  {'Analizador':<{width}}{'Precisión':>10}{'Recall':>8}{'F1':>8}{'FP':>5}"
-        f"{'Llamadas':>10}{'Fallos':>8}",
+        "Comparison",
+        f"  {'Analyzer':<{width}}{'Precision':>10}{'Recall':>8}{'F1':>8}{'FP':>5}"
+        f"{'Calls':>10}{'Failures':>9}",
     ]
     for result in results:
         lines.append(
             f"  {result.detector:<{width}}{result.precision:>10.1%}{result.recall:>8.1%}"
             f"{result.f1:>8.1%}{result.false_positives:>5}{result.detector_calls:>10}"
-            f"{result.detector_failures:>8}"
+            f"{result.detector_failures:>9}"
         )
     return "\n".join(lines)

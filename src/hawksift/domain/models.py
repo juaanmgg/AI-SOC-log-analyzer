@@ -1,4 +1,4 @@
-"""Contratos de datos del dominio SOC."""
+"""Data contracts of the SOC domain."""
 
 from datetime import datetime
 from enum import Enum
@@ -8,7 +8,7 @@ from pydantic.networks import IPvAnyAddress
 
 
 class SeverityEnum(str, Enum):
-    """Severidad normalizada de una amenaza."""
+    """Normalized severity of a threat (values stay in Spanish: they are the data contract)."""
 
     BAJA = "Baja"
     MEDIA = "Media"
@@ -17,16 +17,16 @@ class SeverityEnum(str, Enum):
 
     @property
     def rank(self) -> int:
-        """Posición en el orden de gravedad (Baja=0 … Crítica=3).
+        """Position in the order of seriousness (Baja=0 … Crítica=3).
 
-        Usar esta propiedad para comparar: al heredar de ``str``, ``<`` compara el
-        texto alfabéticamente ("Alta" < "Baja").
+        Use this property to compare: since it inherits from ``str``, ``<`` compares the
+        text alphabetically ("Alta" < "Baja").
         """
         return list(type(self)).index(self)
 
 
 class ThreatItem(BaseModel):
-    """Amenaza detectada y validada."""
+    """Detected and validated threat."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -36,7 +36,7 @@ class ThreatItem(BaseModel):
 
 
 class ThreatReport(BaseModel):
-    """Informe estructurado de amenazas."""
+    """Structured threat report."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -44,7 +44,7 @@ class ThreatReport(BaseModel):
 
 
 class DatabaseRecord(BaseModel):
-    """Registro persistido de una amenaza."""
+    """Persisted record of a threat."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -1,4 +1,4 @@
-"""Núcleo modular del analizador SOC."""
+"""Modular core of the SOC analyzer."""
 
 from hawksift.domain.models import DatabaseRecord, SeverityEnum, ThreatItem, ThreatReport
 

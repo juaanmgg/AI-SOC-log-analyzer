@@ -1,4 +1,4 @@
-"""Orquestación del análisis LLM y su fallback heurístico."""
+"""Orchestration of the LLM analysis and its heuristic fallback."""
 
 import logging
 from collections.abc import Iterable, Mapping, Sequence
@@ -16,9 +16,9 @@ LOGGER = logging.getLogger(__name__)
 
 
 class SOCAnalyzer:
-    """Analiza evidencia con LLM y activa fallback ante fallos de inferencia.
+    """Analyzes evidence with an LLM and switches to the fallback on inference failures.
 
-    Con ``detector=None`` no hay LLM: se usa directamente el motor heurístico.
+    With ``detector=None`` there is no LLM: the heuristic engine is used directly.
     """
 
     def __init__(
@@ -52,10 +52,10 @@ class SOCAnalyzer:
         raw_logs: Mapping[str, Sequence[str]],
         context: Mapping[str, str] | None = None,
     ) -> ThreatReport:
-        """Sanitiza, agrega y clasifica logs con fallback resiliente.
+        """Sanitizes, aggregates and classifies logs with a resilient fallback.
 
-        ``context`` son notas de HawkSift por IP (ver ``LogSanitizer``); el motor
-        heurístico no las usa.
+        ``context`` holds HawkSift's notes per IP (see ``LogSanitizer``); the heuristic
+        engine does not use them.
         """
         if self.detector is None:
             return self.fallback.analyze(raw_logs)
@@ -65,16 +65,16 @@ class SOCAnalyzer:
             return self.detector.analyze(evidence)
         except Exception as error:
             LOGGER.warning(
-                "LLM inaccesible o cuota excedida. Activando motor heurístico de contingencia.",
+                "LLM unreachable or quota exceeded. Switching to the heuristic fallback engine.",
                 extra={"error": str(error)},
             )
-        # Fuera del ``except``: si el fallback falla, su traceback no debe arrastrar el
-        # error del LLM, que puede contener la clave API.
+        # Outside the ``except``: if the fallback fails, its traceback must not carry the
+        # LLM error, which may contain the API key.
         return self.fallback.analyze(raw_logs)
 
     @staticmethod
     def _evidence_ips(raw_logs: Mapping[str, Sequence[str]]) -> set[IPAddress]:
-        """IPs normalizadas presentes como claves de la evidencia."""
+        """Normalized IPs present as keys of the evidence."""
         return {address for key in raw_logs if (address := normalize_ip(key)) is not None}
 
     def process(
@@ -82,34 +82,34 @@ class SOCAnalyzer:
         raw_logs: Mapping[str, Sequence[str]],
         context: Mapping[str, str] | None = None,
     ) -> dict[str, list[str]]:
-        """Procesa amenazas validadas y aplica la respuesta configurada.
+        """Processes validated threats and applies the configured response.
 
-        Solo se actúa sobre IPs que aparecen como claves de ``raw_logs``: una IP
-        propuesta por el LLM (o por el fallback) que no esté en la evidencia se
-        descarta, para que una prompt injection no pueda provocar bloqueos arbitrarios.
+        Only IPs that appear as keys of ``raw_logs`` are acted on: an IP proposed by the
+        LLM (or by the fallback) that is not in the evidence is discarded, so that a
+        prompt injection cannot trigger arbitrary blocks.
         """
         actions: list[str] = []
         evidence_ips = self._evidence_ips(raw_logs)
         for threat in self.analyze(raw_logs, context).amenazas:
             address = normalize_ip(threat.ip)
             if address is None or address not in evidence_ips:
-                actions.append(f"Descartada (no está en la evidencia): {threat.ip}")
+                actions.append(f"Discarded (not in the evidence): {threat.ip}")
                 LOGGER.warning(
-                    "IP propuesta por el analizador descartada: no está en la evidencia",
+                    "IP proposed by the analyzer discarded: it is not in the evidence",
                     extra={"ip": str(threat.ip), "tipo": threat.tipo},
                 )
                 continue
             ip = str(address)
             if ip in self.whitelist:
-                actions.append(f"Ignorada (Whitelist): {ip}")
+                actions.append(f"Ignored (whitelist): {ip}")
                 continue
             if threat.severidad.rank < self.min_severity.rank:
                 actions.append(
-                    f"Ignorada (severidad {threat.severidad.value} < mínimo "
+                    f"Ignored (severity {threat.severidad.value} < minimum "
                     f"{self.min_severity.value}): {ip}"
                 )
                 LOGGER.info(
-                    "Amenaza por debajo de la severidad mínima",
+                    "Threat below the minimum severity",
                     extra={
                         "ip": ip,
                         "severity": threat.severidad.value,
@@ -118,13 +118,13 @@ class SOCAnalyzer:
                 )
                 continue
             if self.dry_run or not self.auto_block:
-                actions.append(f"Simulada: {ip} - {threat.tipo}")
-                LOGGER.info("Acción simulada", extra={"ip": ip, "tipo": threat.tipo})
+                actions.append(f"Simulated: {ip} - {threat.tipo}")
+                LOGGER.info("Simulated action", extra={"ip": ip, "tipo": threat.tipo})
                 continue
 
             country = self.geoip.get_country(ip)
             if not self.firewall.block_ip(ip):
-                actions.append(f"Error de firewall: {ip}")
+                actions.append(f"Firewall error: {ip}")
                 continue
             self.database.registrar_amenaza(
                 ip,
@@ -133,9 +133,9 @@ class SOCAnalyzer:
                 threat.severidad.value,
                 self.ban_time_hours,
             )
-            actions.append(f"Bloqueada: {ip} ({country}) - {threat.tipo}")
+            actions.append(f"Blocked: {ip} ({country}) - {threat.tipo}")
             LOGGER.info(
-                "IP bloqueada",
+                "IP blocked",
                 extra={"ip": ip, "country": country, "severity": threat.severidad.value},
             )
         return {"acciones_ejecutadas": actions}

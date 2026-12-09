@@ -1,15 +1,15 @@
-"""Contrato común para adaptadores de firewall."""
+"""Common contract for firewall adapters."""
 
 from abc import ABC, abstractmethod
 
 
 class FirewallAdapter(ABC):
-    """Interfaz para bloquear y desbloquear direcciones IP."""
+    """Interface to block and unblock IP addresses."""
 
     @abstractmethod
     def block_ip(self, ip: str) -> bool:
-        """Bloquea una IP y devuelve si la operación tuvo éxito."""
+        """Blocks an IP and returns whether the operation succeeded."""
 
     @abstractmethod
     def unblock_ip(self, ip: str) -> bool:
-        """Desbloquea una IP y devuelve si la operación tuvo éxito."""
+        """Unblocks an IP and returns whether the operation succeeded."""
