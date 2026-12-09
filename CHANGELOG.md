@@ -1,172 +1,181 @@
 # Changelog
 
-Todos los cambios relevantes del proyecto se documentan en este archivo.
-El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
-proyecto usa [versionado semántico](https://semver.org/lang/es/).
+All notable changes to the project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
+project uses [semantic versioning](https://semver.org/).
 
-## [Sin publicar]
+## [Unreleased]
 
-### ⚠️ Cambios incompatibles
+### ⚠️ Breaking changes
 
-- **El proyecto pasa a llamarse HawkSift.** El paquete Python es `hawksift` (antes
-  `ai_soc`), la distribución es `hawksift` (antes `ai-soc-log-analyzer`) y hay un comando
-  `hawksift` además de `python -m hawksift.cli`. No hay alias para el nombre antiguo:
+- **The project is now called HawkSift.** The Python package is `hawksift` (formerly
+  `ai_soc`), the distribution is `hawksift` (formerly `ai-soc-log-analyzer`) and there is a
+  `hawksift` command in addition to `python -m hawksift.cli`. There is no alias for the old
+  name:
 
   ```bash
-  # Antes
+  # Before
   python -m ai_soc.cli --log /var/log/auth.log
-  # Ahora
-  hawksift --log /var/log/auth.log      # o: python -m hawksift.cli --log ...
+  # Now
+  hawksift --log /var/log/auth.log      # or: python -m hawksift.cli --log ...
   ```
 
-  Si lo instalaste con `pip install -e .`, desinstala el antiguo y reinstala:
-  `pip uninstall -y ai-soc-log-analyzer && pip install -e .`. Si importabas el paquete,
-  cambia `ai_soc` por `hawksift`. La imagen Docker de ejemplo pasa a llamarse `hawksift`;
-  sus argumentos no cambian. La base de datos y la whitelist siguen siendo compatibles.
+  If you installed it with `pip install -e .`, uninstall the old one and reinstall:
+  `pip uninstall -y ai-soc-log-analyzer && pip install -e .`. If you imported the package,
+  replace `ai_soc` with `hawksift`. The example Docker image is now called `hawksift`; its
+  arguments do not change. The database and the whitelist remain compatible.
 
-### Añadido
+### Added
 
-- Detección de **fuerza bruta lenta** y de **campañas distribuidas**. Además de la ventana
-  corta, HawkSift cuenta en memoria los fallos de autenticación SSH durante horas: una IP
-  con muchos fallos espaciados, o muchas IPs que fallan contra el mismo usuario, pasan al
-  analizador con una nota de contexto hecha solo de recuentos. Flags nuevos en la
-  vigilancia y en `evaluate`: `--long-window-hours` (6), `--slow-threshold` (10) y
-  `--campaign-min-ips` (10). En el banco (semilla 42, motor heurístico) el recall pasa
-  del 9 % al 100 % sin falsos positivos nuevos.
-- `scripts/e2e_wsl.ps1`: la prueba E2E con UFW real en Windows, en una distro WSL2
-  desechable (`hawksift-e2e`), con los mismos casos que `scripts/e2e_vm.sh`.
+- Detection of **slow brute force** and **distributed campaigns**. Besides the short
+  window, HawkSift counts SSH authentication failures in memory for hours: an IP with many
+  spaced-out failures, or many IPs failing against the same user, go to the analyzer with
+  a context note made only of counts. New flags for monitoring and `evaluate`:
+  `--long-window-hours` (6), `--slow-threshold` (10) and `--campaign-min-ips` (10). In the
+  benchmark (seed 42, heuristic engine) recall goes from 9 % to 100 % with no new false
+  positives.
+- `scripts/e2e_wsl.ps1`: the E2E test with a real UFW on Windows, in a disposable WSL2
+  distro (`hawksift-e2e`), with the same cases as `scripts/e2e_vm.sh`.
 
-### Cambiado
+### Changed
 
-- La detección de ataques lentos y distribuidos está activa por defecto: con
-  `--auto-block`, HawkSift puede bloquear IPs que en la 0.3 no llegaban al umbral de la
-  ventana (por ejemplo, una IP con un solo intento dentro de una campaña). Siguen
-  aplicándose la whitelist y `--min-severity`. Para volver al comportamiento anterior,
-  sube los umbrales: `--slow-threshold 100000 --campaign-min-ips 100000`.
-- El LLM recibe bloques `<hawksift_context>` con esas notas, fuera de la evidencia no
-  confiable, y el prompt de sistema explica que son fiables.
+- The whole project is now in English: README, documentation, CHANGELOG, CLI help, log
+  and error messages, comments and tests. Behavior does not change: severities
+  (`Baja`/`Media`/`Alta`/`Crítica`), JSON and database fields and the LLM prompt are still
+  the same for now. If you filtered HawkSift's logs by their Spanish text, update those
+  filters.
+- Slow and distributed attack detection is on by default: with `--auto-block`, HawkSift
+  may block IPs that in 0.3 did not reach the window threshold (for example, an IP with a
+  single attempt inside a campaign). The whitelist and `--min-severity` still apply. To go
+  back to the previous behavior, raise the thresholds:
+  `--slow-threshold 100000 --campaign-min-ips 100000`.
+- The LLM receives `<hawksift_context>` blocks with those notes, outside the untrusted
+  evidence, and the system prompt explains that they are trustworthy.
 
-### Corregido
+### Fixed
 
-- En Windows, vigilar un log (`hawksift --log ...`) ya no impide que el programa que lo escribe
-  lo rote o lo borre: HawkSift lo abre compartiendo el permiso de borrado y detecta la
-  rotación igual que en Linux.
-- Con `--window-seconds` por debajo de 10 no se analizaba nada: el análisis iba cada
-  10 s fijos y las líneas ya habían salido de la ventana. Ahora se analiza cada 10 s o
-  cada media ventana, lo que sea menor.
-- El repositorio de GitHub pasa a ser `juaanmgg/hawksift` (GitHub redirige el nombre
-  antiguo). Si tienes un clon, actualiza el remoto:
+- On Windows, monitoring a log (`hawksift --log ...`) no longer stops the program that
+  writes it from rotating or deleting it: HawkSift opens it sharing the delete permission
+  and detects rotation the same way as on Linux.
+- With `--window-seconds` below 10 nothing was analyzed: the analysis ran every fixed 10 s
+  and the lines had already left the window. Now it runs every 10 s or every half window,
+  whichever is smaller.
+- The GitHub repository is now `juaanmgg/hawksift` (GitHub redirects the old name). If you
+  have a clone, update the remote:
   `git remote set-url origin https://github.com/juaanmgg/hawksift.git`.
 
 ## [0.3.0]
 
-### Añadido
+### Added
 
-- Banco de pruebas: el subcomando `generate` crea un `auth.log` y un `access.log` sintéticos
-  y reproducibles (misma semilla, mismos ficheros) con sus etiquetas en `labels.jsonl`.
-  Incluye tráfico normal, dos trampas de falsos positivos (usuario que se equivoca varias
-  veces y visitante con enlaces rotos), fuerza bruta rápida y lenta, ataque distribuido y
-  escaneo web. Solo usa direcciones de documentación.
+- Benchmark: the `generate` subcommand creates a synthetic, reproducible `auth.log` and
+  `access.log` (same seed, same files) with their labels in `labels.jsonl`. It includes
+  normal traffic, two false-positive traps (a user who gets it wrong several times and a
+  visitor with broken links), fast and slow brute force, distributed attack and web
+  scanning. It only uses documentation addresses.
 
   ```bash
   python -m hawksift.cli generate --out bench-data --seed 42 --hours 6
   ```
 
-- Subcomando `evaluate`: reproduce un conjunto etiquetado por el mismo pipeline que la
-  vigilancia (con reloj simulado, sin firewall ni red) y da precisión, recall, falsos
-  positivos y su detalle por escenario. Con `--baseline` devuelve código 1 si alguna cifra
-  empeora; la CI lo ejecuta en cada PR contra `bench/baseline.json`.
+- `evaluate` subcommand: replays a labeled dataset through the same pipeline as
+  monitoring (with a simulated clock, no firewall or network) and reports precision,
+  recall, false positives and their breakdown per scenario. With `--baseline` it returns
+  exit code 1 if any figure gets worse; CI runs it on every PR against
+  `bench/baseline.json`.
 
   ```bash
   python -m hawksift.cli evaluate --seed 42 --baseline bench/baseline.json
   ```
 
-- Opción `--llm proveedor[:modelo]` en la vigilancia y en `evaluate`: `groq` (por
-  defecto, como hasta ahora), `ollama`, `lmstudio`, `openrouter`, `custom` (cualquier
-  servidor compatible con OpenAI en `--llm-url`) o `heuristic` (sin LLM). Con `ollama` o
-  `lmstudio` en local, los logs no salen de la máquina. Nuevas opciones `--llm-url`,
-  `--llm-key` (o `LLM_API_KEY`) y `--llm-timeout`.
-- `evaluate` acepta varios `--llm` y añade una tabla comparativa, e informa de los fallos
-  del LLM (ciclos en los que decidió el motor heurístico).
+- `--llm provider[:model]` option for monitoring and `evaluate`: `groq` (default, as
+  before), `ollama`, `lmstudio`, `openrouter`, `custom` (any OpenAI-compatible server at
+  `--llm-url`) or `heuristic` (no LLM). With `ollama` or `lmstudio` running locally, the
+  logs do not leave the machine. New options `--llm-url`, `--llm-key` (or `LLM_API_KEY`)
+  and `--llm-timeout`.
+- `evaluate` accepts several `--llm` and adds a comparison table, and reports LLM failures
+  (cycles in which the heuristic engine decided).
 
   ```bash
   python -m hawksift.cli evaluate --llm heuristic --llm ollama:qwen3.5:9b --llm groq
   ```
 
-- La vigilancia también se puede invocar como `python -m hawksift.cli watch --log ...`; sin
-  subcomando funciona igual que antes.
+- Monitoring can also be invoked as `python -m hawksift.cli watch --log ...`; without a
+  subcommand it works as before.
 
-### Cambiado
+### Changed
 
-- `GROQ_API_KEY` solo es obligatoria con `--llm groq` (el valor por defecto); con
-  `--llm heuristic` o un proveedor local no hace falta.
+- `GROQ_API_KEY` is only required with `--llm groq` (the default); with
+  `--llm heuristic` or a local provider it is not needed.
 
 ## [0.2.0]
 
-### ⚠️ Cambios incompatibles
+### ⚠️ Breaking changes
 
-- **Se elimina `soc_agent.py`** y el módulo `hawksift.compat`. El único punto de entrada es
-  `python -m hawksift.cli` (los argumentos son los mismos):
+- **`soc_agent.py` is removed** along with the `hawksift.compat` module. The only entry
+  point is `python -m hawksift.cli` (the arguments are the same):
 
   ```bash
-  # Antes
+  # Before
   python soc_agent.py --log /var/log/auth.log
-  # Ahora
+  # Now
   python -m hawksift.cli --log /var/log/auth.log
   ```
 
-- Se elimina `hawksift.services.analyzer.normalize_threats`, que solo usaba la fachada legacy.
-- `langchain-core` y `requests` dejan de ser dependencias directas.
-- **Nuevo umbral por defecto `--min-severity Media`:** las amenazas de severidad `Baja`, que
-  antes se bloqueaban, ahora se registran como ignoradas. Para recuperar el comportamiento
-  anterior usa `--min-severity Baja`.
+- `hawksift.services.analyzer.normalize_threats`, only used by the legacy facade, is
+  removed.
+- `langchain-core` and `requests` are no longer direct dependencies.
+- **New default threshold `--min-severity Media`:** `Baja` severity threats, which used
+  to be blocked, are now recorded as ignored. To get the previous behavior back use
+  `--min-severity Baja`.
 
-#### Migración de la base de datos en Docker
+#### Database migration in Docker
 
-Si montabas `threat_intel.db` como archivo (`-v "$(pwd)/threat_intel.db:/app/threat_intel.db"`),
-muévela a un directorio de datos y monta ese directorio. Así persisten también los archivos
-`-wal` y `-shm` de SQLite:
+If you mounted `threat_intel.db` as a file (`-v "$(pwd)/threat_intel.db:/app/threat_intel.db"`),
+move it to a data directory and mount that directory. That way SQLite's `-wal` and `-shm`
+files persist too:
 
 ```bash
 mkdir -p data
-mv threat_intel.db data/   # y threat_intel.db-wal / -shm si existen
+mv threat_intel.db data/   # and threat_intel.db-wal / -shm if they exist
 docker run ... -v "$(pwd)/data:/app/data" hawksift ... --db /app/data/threat_intel.db
 ```
 
-### Seguridad
+### Security
 
-- El analizador solo actúa sobre IPs presentes en la evidencia recolectada: una IP propuesta
-  por el LLM o por el fallback heurístico que no aparezca en los logs se descarta, para que
-  una prompt injection no pueda provocar bloqueos arbitrarios.
-- La whitelist admite IPs y rangos CIDR, compara direcciones normalizadas e incluye siempre
-  `127.0.0.0/8` y `::1`.
-- UFW bloquea con `ufw prepend deny`, para que la regla quede por delante de reglas `allow`
-  previas (por ejemplo `allow 22/tcp`).
+- The analyzer only acts on IPs present in the collected evidence: an IP proposed by the
+  LLM or by the heuristic fallback that does not appear in the logs is discarded, so that a
+  prompt injection cannot trigger arbitrary blocks.
+- The whitelist accepts IPs and CIDR ranges, compares normalized addresses and always
+  includes `127.0.0.0/8` and `::1`.
+- UFW blocks with `ufw prepend deny`, so the rule sits ahead of earlier `allow` rules (for
+  example `allow 22/tcp`).
 
-### Añadido
+### Added
 
-- Recolector de logs con IPv4 e IPv6 que reconoce los 403/404 de los access logs de
-  Apache y Nginx.
-- Opción `--cooldown-seconds`: las IPs con un bloqueo vigente o enviadas recientemente al
-  analizador no se reenvían al LLM.
-- Opción `--db` para elegir la ruta de la base de datos SQLite. El ejemplo de Docker monta
-  un directorio de datos para que persistan los archivos `-wal` y `-shm`.
-- Opción `--min-severity` para fijar la severidad mínima que se bloquea (ver "Cambios
-  incompatibles" para su valor por defecto).
+- Log collector with IPv4 and IPv6 that recognizes 403/404 in Apache and Nginx access
+  logs.
+- `--cooldown-seconds` option: IPs with an active block or recently sent to the analyzer
+  are not resent to the LLM.
+- `--db` option to choose the SQLite database path. The Docker example mounts a data
+  directory so the `-wal` and `-shm` files persist.
+- `--min-severity` option to set the minimum severity that gets blocked (see "Breaking
+  changes" for its default).
 - `whitelist.example.txt`.
 
-### Corregido
+### Fixed
 
-- Un ataque que llegaba de golpe y seguido de silencio no se analizaba nunca: el análisis
-  periódico solo se disparaba al llegar una línea nueva. Ahora también se dispara en
-  inactividad (detectado con la prueba E2E en VM).
-- Un SIGTERM recibido mientras se consultaba al LLM se trataba como fallo del LLM y el
-  proceso seguía en marcha: `GracefulShutdown` hereda ahora de `BaseException`.
-- Un fallo puntual en un ciclo de análisis (SQLite bloqueada, GeoIP, firewall...) detenía el
-  proceso. Ahora se registra, la vigilancia continúa y las IPs afectadas se reintentan.
-- Un fallo puntual en el rollback detenía su hilo sin avisar y las IPs expiradas seguían
-  bloqueadas hasta reiniciar. Ahora se registra y se reintenta en la siguiente pasada.
-- Con `--json-logs` los errores se registraban sin su causa: ahora incluyen el traceback en
-  el campo `exception`.
-- `LogTailer` tolera bytes no UTF-8 y no pierde líneas tras una rotación ni un truncado.
-- La imagen Docker instala el paquete y arranca con `python -m hawksift.cli`.
+- An attack that arrived all at once followed by silence was never analyzed: the periodic
+  analysis only triggered when a new line arrived. Now it also triggers when idle (found
+  with the VM E2E test).
+- A SIGTERM received while querying the LLM was treated as an LLM failure and the process
+  kept running: `GracefulShutdown` now inherits from `BaseException`.
+- A one-off failure in an analysis cycle (locked SQLite, GeoIP, firewall...) stopped the
+  process. Now it is logged, monitoring continues and the affected IPs are retried.
+- A one-off failure in the rollback stopped its thread silently and expired IPs stayed
+  blocked until a restart. Now it is logged and retried on the next pass.
+- With `--json-logs` errors were logged without their cause: they now include the
+  traceback in the `exception` field.
+- `LogTailer` tolerates non-UTF-8 bytes and does not lose lines after a rotation or a
+  truncation.
+- The Docker image installs the package and starts with `python -m hawksift.cli`.
