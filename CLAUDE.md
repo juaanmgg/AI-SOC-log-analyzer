@@ -1,101 +1,113 @@
 # CLAUDE.md — HawkSift
 
-Analista con IA para servidores expuestos a Internet: lee logs (auth/access), agrupa lo
-sospechoso, lo clasifica con un LLM (Groq hoy; local con Ollama en el roadmap) y un fallback
-heurístico, y puede bloquear IPs (UFW / netsh) con rollback automático. Rumbo de producto:
-trabajar **encima** de fail2ban y CrowdSec, no competir con ellos (ver `docs/decisions.md`).
-Paquete Python en `src/hawksift`, punto de entrada único el comando `hawksift`
-(`python -m hawksift.cli`). Hasta la 0.3.0 se llamaba `ai_soc` / AI SOC Log Analyzer.
-La arquitectura está en `ARCHITECTURE.md`; léelo antes de tocar varias capas.
+AI analyst for Internet-facing servers: it reads logs (auth/access), groups what looks
+suspicious, classifies it with an LLM (Groq today; local with Ollama on the roadmap) and a
+heuristic fallback, and can block IPs (UFW / netsh) with automatic rollback. Product
+direction: work **on top of** fail2ban and CrowdSec, not compete with them (see
+`docs/decisions.md`). Python package in `src/hawksift`, single entry point the `hawksift`
+command (`python -m hawksift.cli`). Up to 0.3.0 it was called `ai_soc` / AI SOC Log
+Analyzer. The architecture is in `ARCHITECTURE.md`; read it before touching several layers.
 
-Reglas de ingeniería (capas, seguridad, estilo), compartidas con otros asistentes:
+Engineering rules (layers, security, style), shared with other assistants:
 @.github/copilot-instructions.md
 
-## Principios que no se negocian
+## Language
 
-- Los logs del usuario pueden no salir nunca de su máquina: todo lo que envíe datos fuera
-  (LLM remoto, GeoIP) es opcional y se sanea antes.
-- La IA nunca bloquea por su cuenta: el bloqueo es opt-in y lo gobiernan umbrales que
-  controla el usuario (`--min-severity`, whitelist).
-- Cada decisión lleva explicación y evidencia; la clave de Groq (`GROQ_API_KEY` o
-  `--groq-key`) nunca aparece en logs.
+- Everything in the repo is written in English: code, comments, docstrings, CLI and log
+  messages, tests, docs, CHANGELOG, commits and PRs.
+- Exception until the planned contract migration: the Spanish data contract (severities
+  `Baja`/`Media`/`Alta`/`Crítica`, fields `tipo`/`severidad`/`amenazas`/`pais`, DB
+  columns, public names such as `registrar_amenaza`) and the LLM system prompt. Do not
+  rename them as a side effect: that is a breaking change with its own PR.
+- Talk to Juan in Spanish.
 
-## Comandos
+## Non-negotiable principles
+
+- The user's logs may never leave their machine: anything that sends data out (remote LLM,
+  GeoIP) is optional and sanitized first.
+- The AI never blocks on its own: blocking is opt-in and governed by thresholds the user
+  controls (`--min-severity`, whitelist).
+- Every decision comes with an explanation and evidence; the Groq key (`GROQ_API_KEY` or
+  `--groq-key`) never appears in logs.
+
+## Commands
 
 ```bash
-pip install -e ".[dev]"        # entorno de desarrollo
+pip install -e ".[dev]"        # development environment
 ruff check . && ruff format --check .
-pytest                         # incluye cobertura; falla por debajo del 90 %
-mypy src/hawksift              # modo strict
+pytest                         # includes coverage; fails below 90 %
+mypy src/hawksift              # strict mode
 pip-audit -r requirements.txt
-scripts/e2e_vm.sh              # E2E real en VM Multipass; solo en el Mac de Juan (skill prueba-e2e-vm)
-pwsh scripts/e2e_wsl.ps1       # el mismo E2E en Windows, en la distro WSL2 desechable hawksift-e2e
+scripts/e2e_vm.sh              # real E2E in a Multipass VM; only on Juan's Mac (skill e2e-vm-test)
+pwsh scripts/e2e_wsl.ps1       # the same E2E on Windows, in the disposable WSL2 distro hawksift-e2e
 ```
 
-En el PC Windows de Juan (equipo principal desde 2026-12-08) Python no está en el PATH: usa
-`.\.venv\Scripts\python.exe -m pytest` (y lo mismo para ruff y mypy).
+On Juan's Windows PC (main machine since 2026-12-08) Python is not on the PATH: use
+`.\.venv\Scripts\python.exe -m pytest` (and the same for ruff and mypy).
 
-No bajes el umbral de cobertura ni añadas `# type: ignore` o `noqa` para salir del paso. Si
-cambias CLI, Dockerfile o empaquetado, la CI también construye la imagen y comprueba que
-`--help` muestra `--db` y `--min-severity`.
+Do not lower the coverage threshold or add `# type: ignore` or `noqa` to get by. If you
+change the CLI, Dockerfile or packaging, CI also builds the image and checks that `--help`
+shows `--db` and `--min-severity`.
 
 ## Tests
 
-- Cada comportamiento nuevo o bug corregido lleva su test; para un bug, primero el test que
-  lo reproduce.
-- Los tests no llaman a ufw, netsh, Groq ni a la red real: usa dobles/monkeypatch como en
-  `tests/test_llm.py`, `test_rollback.py` o `test_monitor.py`.
-- `tests/test_repo_hygiene.py` vigila `.gitignore` y el badge real de CI del README: si
-  cambias esos ficheros, ejecútalo.
+- Every new behavior or fixed bug comes with its test; for a bug, first the test that
+  reproduces it.
+- Tests do not call ufw, netsh, Groq or the real network: use test doubles/monkeypatch as
+  in `tests/test_llm.py`, `test_rollback.py` or `test_monitor.py`.
+- `tests/test_repo_hygiene.py` watches `.gitignore` and the real CI badge in the README:
+  if you change those files, run it.
 
-## Cómo trabajar
+## How to work
 
-- Una tarea = una rama = un PR. Ramas `feat/`, `fix/`, `test/`, `docs/`, `ci/` (o la que
-  asigne la sesión); nunca commits directos a `main`.
-- Tarea grande o con decisión de producto (flag nuevo, cambio de comportamiento por
-  defecto, integración nueva): primero un plan corto con opciones y una recomendación.
-  Tarea pequeña (bug, texto, test): directa.
-- Commits pequeños, Conventional Commits en español
-  (`fix: analizar la ventana también cuando no llegan líneas nuevas`).
-- El email del repo ya está configurado en local (noreply de GitHub): no cambies
-  `user.name` ni `user.email`.
-- Puedes hacer push de la rama y abrir el PR contra `main` con la plantilla, pero **no
-  fusiones**: los merges los hace Juan, siempre con "Create a merge commit". Sin
-  force-push a ramas compartidas.
-- Todo cambio visible para el usuario va al `CHANGELOG.md` (Keep a Changelog, en español).
-  Los incompatibles van en "⚠️ Cambios incompatibles", con instrucciones de migración.
+- One task = one branch = one PR. Branches `feat/`, `fix/`, `test/`, `docs/`, `ci/` (or
+  the one the session assigns); never commit directly to `main`.
+- Large task or one with a product decision (new flag, change of default behavior, new
+  integration): first a short plan with options and a recommendation. Small task (bug,
+  text, test): go straight ahead.
+- Small commits, Conventional Commits in English
+  (`fix: analyze the window also when no new lines arrive`).
+- The repo email is already configured locally (GitHub noreply): do not change
+  `user.name` or `user.email`.
+- You may push the branch and open the PR against `main` with the template, but **do not
+  merge**: Juan does the merges, always with "Create a merge commit". No force-push to
+  shared branches.
+- Every user-visible change goes into `CHANGELOG.md` (Keep a Changelog, in English).
+  Breaking ones go under "⚠️ Breaking changes", with migration instructions.
 
-## Trabajar en el Mac de Juan (Remote Control)
+## Working on Juan's Mac (Remote Control)
 
-- Instalar o descargar software (brew, modelos de LLM) exige el «sí» de Juan escrito en el
-  hilo; la elección en una tarjeta no basta para los permisos del Mac. Pídelo así desde el
-  principio.
-- El Mac tiene 8 GB de RAM: un modelo local de 8B no carga en LM Studio; usa 3–4B.
+- Installing or downloading software (brew, LLM models) needs Juan's written "yes" in the
+  thread; a choice on a card is not enough for the Mac's permissions. Ask for it that way
+  from the start.
+- The Mac has 8 GB of RAM: an 8B local model does not load in LM Studio; use 3–4B.
 
-## Definición de hecho
+## Definition of done
 
-Una tarea está hecha cuando:
+A task is done when:
 
-1. ruff, pytest y mypy pasan en local (lo mismo que la CI en 3.10–3.12).
-2. `CHANGELOG.md` está actualizado si cambia algo visible.
-3. El PR está abierto con la plantilla rellena.
-4. Si aprendiste algo o Juan te corrigió, está apuntado: en este fichero, en una skill o en
-   `docs/decisions.md`. Si hay que decir algo a Claude dos veces, falta una línea en algún
-   fichero.
+1. ruff, pytest and mypy pass locally (the same as CI on 3.10–3.12).
+2. `CHANGELOG.md` is updated if anything visible changes.
+3. The PR is open with the template filled in.
+4. If you learned something or Juan corrected you, it is written down: in this file, in a
+   skill or in `docs/decisions.md`. If Claude has to be told something twice, a line is
+   missing from some file.
 
-## Dónde está el detalle
+## Where the details are
 
-- Decisiones ya tomadas y su porqué: `docs/decisions.md`. **No las reabras sin preguntar.**
-- Publicar una versión: skill `preparar-release` (`.claude/skills/`).
-- Prueba E2E en VM: skill `prueba-e2e-vm`.
+- Decisions already made and why: `docs/decisions.md`. **Do not reopen them without
+  asking.**
+- Publishing a release: skill `prepare-release` (`.claude/skills/`).
+- E2E test in a VM: skill `e2e-vm-test`.
 
-## Riesgos conocidos
+## Known risks
 
-- Una señal entre `block_ip` y `registrar_amenaza` puede dejar una regla UFW sin fila en la
-  BD. Prioridad baja; posible reconciliación al arrancar. No lo arregles de paso: avisa.
+- A signal between `block_ip` and `registrar_amenaza` can leave a UFW rule with no row in
+  the DB. Low priority; possible reconciliation at startup. Do not fix it in passing: flag
+  it.
 
-## Informe final
+## Final report
 
-Termina cada tarea con un informe breve: rama y commits; qué cambió y por qué; los comandos
-de verificación ejecutados y su resultado; y dudas, riesgos o decisiones que debe revisar
-Juan.
+End every task with a short report: branch and commits; what changed and why; the
+verification commands run and their result; and doubts, risks or decisions Juan should
+review.

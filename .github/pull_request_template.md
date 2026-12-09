@@ -1,21 +1,21 @@
-## Qué cambia y por qué
+## What changes and why
 
-<!-- Dos o tres frases. Enlaza el hilo, el plan o la decisión si los hay. -->
+<!-- Two or three sentences. Link the thread, plan or decision if there is one. -->
 
-## Cómo se ha probado
+## How it was tested
 
 - [ ] `ruff check . && ruff format --check .`
-- [ ] `pytest` (cobertura ≥ 90 %)
+- [ ] `pytest` (coverage ≥ 90 %)
 - [ ] `mypy src/hawksift`
-- [ ] E2E en VM (`scripts/e2e_vm.sh`), si toca firewall, CLI o empaquetado
+- [ ] E2E in a VM (`scripts/e2e_vm.sh`), if it touches the firewall, CLI or packaging
 
-## Impacto en la detección
+## Impact on detection
 
-<!-- ¿Cambia qué se detecta, qué se envía al LLM o qué se bloquea? Si hay cifras del banco
-de pruebas, solo agregadas (antes → después). Si no aplica, «Ninguno». -->
+<!-- Does it change what is detected, what is sent to the LLM or what is blocked? If there
+are benchmark figures, only aggregates (before → after). If not applicable, "None". -->
 
 ## Checklist
 
-- [ ] Entrada en `CHANGELOG.md` si cambia algo visible (incompatibles en «⚠️ Cambios incompatibles»)
-- [ ] `CLAUDE.md`, una skill o `docs/decisions.md` actualizados si se aprendió o decidió algo
-- [ ] Sin secretos, claves ni logs reales sin anonimizar en el diff
+- [ ] `CHANGELOG.md` entry if anything visible changes (incompatible ones under "⚠️ Breaking changes")
+- [ ] `CLAUDE.md`, a skill or `docs/decisions.md` updated if something was learned or decided
+- [ ] No secrets, keys or real non-anonymized logs in the diff

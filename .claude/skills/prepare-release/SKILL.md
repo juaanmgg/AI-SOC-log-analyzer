@@ -1,34 +1,35 @@
 ---
-name: preparar-release
-description: Preparar una versión nueva de HawkSift (número de versión, CHANGELOG, README y comprobaciones) hasta dejar el PR listo; no etiqueta ni publica.
+name: prepare-release
+description: Prepare a new HawkSift version (version number, CHANGELOG, README and checks) up to a PR ready for review; it does not tag or publish.
 ---
 
-# Preparar una versión
+# Prepare a release
 
-Se usa cuando Juan pide «preparar la 0.X.Y» o cerrar una versión del roadmap. Termina en un
-PR listo para revisar. **No** crea el tag, ni la release de GitHub, ni publica nada: eso lo
-hace Juan tras el merge.
+Use it when Juan asks to "prepare 0.X.Y" or to close a roadmap version. It ends in a PR
+ready for review. It does **not** create the tag or the GitHub release, nor publish
+anything: Juan does that after the merge.
 
-## Pasos
+## Steps
 
-1. **Decidir el número** con versionado semántico mientras estemos en 0.x:
-   - Cambio incompatible (flag eliminado, valor por defecto que cambia comportamiento,
-     formato de BD) → sube el minor (0.2.x → 0.3.0).
-   - Solo funcionalidades compatibles → minor; solo correcciones → patch.
-   - Si dudas, pregunta antes de seguir: el número es decisión de Juan.
-2. **Versión en un solo sitio:** `version = "…"` en `pyproject.toml`. Busca con
-   `grep -rn '0\.[0-9]\.[0-9]' tests/ src/ README.md Dockerfile` cualquier otra referencia
-   (por ejemplo `tests/test_packaging.py` comprueba la versión) y actualízala.
-3. **CHANGELOG.md** (Keep a Changelog, en español):
-   - Pasa lo acumulado a `## [0.X.Y]`, con las secciones en este orden y solo las que
-     tengan entradas: «⚠️ Cambios incompatibles», «Seguridad», «Añadido», «Cambiado»,
-     «Corregido», «Eliminado».
-   - Cada incompatible lleva instrucciones de migración con un bloque «Antes / Ahora».
-   - Repasa `git log --oneline <última versión>..HEAD` y comprueba que todo lo visible para
-     el usuario tiene entrada.
-4. **README:** ejemplos de uso, flags y requisitos coherentes con `python -m hawksift.cli
-   --help`. Si hay cifras del banco de pruebas, que sean las de esta versión.
-5. **Comprobaciones** (lo mismo que la CI):
+1. **Pick the number** with semantic versioning while we are on 0.x:
+   - Breaking change (removed flag, default that changes behavior, DB format) → bump the
+     minor (0.2.x → 0.3.0).
+   - Only compatible features → minor; only fixes → patch.
+   - If in doubt, ask before going on: the number is Juan's call.
+2. **Version in a single place:** `version = "…"` in `pyproject.toml`. Search with
+   `grep -rn '0\.[0-9]\.[0-9]' tests/ src/ README.md Dockerfile` for any other reference
+   (for example `tests/test_packaging.py` checks the version) and update it.
+3. **CHANGELOG.md** (Keep a Changelog, in English):
+   - Move what has piled up to `## [0.X.Y]`, with the sections in this order and only
+     those with entries: "⚠️ Breaking changes", "Security", "Added", "Changed", "Fixed",
+     "Removed".
+   - Every breaking change carries migration instructions with a "Before / Now" block.
+   - Go through `git log --oneline <last version>..HEAD` and check that everything visible
+     to the user has an entry.
+4. **README:** usage examples, flags and requirements consistent with
+   `python -m hawksift.cli --help`. If there are benchmark figures, they must be this
+   version's.
+5. **Checks** (the same as CI):
    ```bash
    ruff check . && ruff format --check .
    pytest
@@ -36,14 +37,15 @@ hace Juan tras el merge.
    pip-audit -r requirements.txt
    docker build -t hawksift:release . && docker run --rm hawksift:release --help
    ```
-   Si tocó firewall, CLI o empaquetado, pide a Juan la E2E en VM (skill `prueba-e2e-vm`).
-6. **PR** `chore: preparar 0.X.Y` con la plantilla, y en la descripción los pasos que
-   quedan para Juan tras el merge:
+   If it touched the firewall, CLI or packaging, ask Juan for the VM E2E (skill
+   `e2e-vm-test`).
+6. **PR** `chore: prepare 0.X.Y` with the template, and in the description the steps left
+   for Juan after the merge:
    ```bash
    git tag -a v0.X.Y -m "v0.X.Y" && git push origin v0.X.Y
    ```
 
-## Errores que ya se cometieron
+## Mistakes already made
 
-- Olvidar actualizar el test de versión en `tests/test_packaging.py`.
-- Cambiar un valor por defecto (`--min-severity`) sin marcarlo como incompatible.
+- Forgetting to update the version test in `tests/test_packaging.py`.
+- Changing a default (`--min-severity`) without marking it as breaking.
