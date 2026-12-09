@@ -183,9 +183,24 @@ heuristic engine decides, as always.
 | `heuristic` | Only the heuristic engine, no LLM | No |
 
 ```bash
-ollama pull qwen3.5:9b
-python -m hawksift.cli --log /var/log/auth.log --llm ollama:qwen3.5:9b
+ollama pull qwen3:8b
+python -m hawksift.cli --log /var/log/auth.log --llm ollama:qwen3:8b
 ```
+
+You don't need a powerful machine. Tiers by hardware, with the
+[benchmark](#evaluating-detection) figures (seed 42):
+
+| Tier | `--llm` | Memory (RAM or VRAM) | Precision | Recall | False positives |
+| --- | --- | --- | --- | --- | --- |
+| No LLM | `heuristic` | None | 93.9 % | 100 % | 3 |
+| Minimum | `ollama:phi4-mini` | ~3 GB, works without a GPU | 95.8 % | 100 % | 2 |
+| Recommended | `ollama:qwen3:8b` | ~6 GB, better with a GPU | 97.9 % | 100 % | 1 |
+
+With `phi4-mini` on CPU (i7-13700H, no GPU) each answer takes about 7 s; on a VPS with
+2 vCPUs it will be quite a bit slower, but the analysis does not block monitoring.
+`qwen3:8b` reasons before answering and takes about 15 s per call even on an RTX 4070. If
+you would rather never block someone legitimate even if some attacks slip through,
+`ollama:llama3.2:3b` (~2.6 GB) gave no false positives, with 91 % recall.
 
 Every provider except `groq` uses the same adapter: `POST /chat/completions` with a JSON
 schema `response_format`, and the response is validated with Pydantic. If the URL is not on
@@ -306,13 +321,30 @@ With a local LLM on the same dataset:
 | `lmstudio:qwen3-4b-instruct-2507-mlx` (0.3, MacBook Air 8 GB) | 100 % | 8.7 % | 16.0 % | 0 | 11 | 0 |
 | `heuristic` (0.4) | 93.9 % | 100 % | 96.8 % | 3 | 0 | 0 |
 | `ollama:qwen3:4b-instruct` (0.4, RTX 4070) | 95.5 % | 91.3 % | 93.3 % | 2 | 31 | 6 |
+| `ollama:qwen3:8b` (0.4, RTX 4070) | 97.9 % | 100 % | 98.9 % | 1 | 31 | 0 |
+| `ollama:phi4-mini` (0.4, RTX 4070) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 0 |
+| `ollama:phi4-mini` (0.4, CPU only) | 95.8 % | 100 % | 97.9 % | 2 | 31 | 0 |
+| `ollama:qwen3.5:4b` (0.4, RTX 4070) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 1 |
+| `ollama:gemma3:4b` (0.4, RTX 4070) | 95.7 % | 97.8 % | 96.8 % | 2 | 30 | 0 |
+| `ollama:llama3.2:3b` (0.4, RTX 4070) | 100 % | 91.3 % | 95.5 % | 0 | 32 | 0 |
+| `ollama:gemma3:1b` (0.4, RTX 4070) | 94.6 % | 76.1 % | 84.3 % | 2 | 31 | 0 |
+| `ollama:qwen2.5:3b` (0.4, RTX 4070) | 100 % | 13.0 % | 23.1 % | 0 | 34 | 0 |
 
 In 0.3 the LLM removed the false positives but did not see the slow or distributed
-attacks, because they never reached it. In 0.4 they do: the 4B model flags almost every
-IP in the campaign as malicious with only one or two lines each, thanks to the context
-note. Its 6 failures are answers with a mistyped IP (`203.0._113.207`), which the adapter
-rejects; in those cycles the heuristic engine decides. A larger model, or Groq, should make
-fewer mistakes of that kind.
+attacks, because they never reached it. In 0.4 they do, with a context note that lets it
+judge IPs with only one or two lines. The 4B model mistyped the IP in 6 of 31 answers
+(`203.0._113.207`), which the adapter rejects and where the heuristic engine decides.
+Qwen3 8B fails none, detects every attack and leaves a single false positive (one of the
+two users who get their password wrong). It takes about 15 s per call because it reasons
+before answering; the full benchmark, about 7 minutes.
+
+The 3–4B models without reasoning run the benchmark in under a minute with a GPU
+(`phi4-mini` in about 3.5 minutes on CPU only) and come close: `phi4-mini` detects
+everything with one more false positive than the 8B. `qwen3.5:4b` scores the same but
+takes 16 minutes because it reasons. `qwen2.5:3b` almost never flags anything. With 80
+IPs, a difference of one false positive is within the noise: what raises recall the most is
+the long correlation, not the model size. Figures for the same model can vary somewhat
+between GPU and CPU (`llama3.2:3b` dropped to 82.6 % recall on CPU).
 
 CI runs `evaluate --baseline bench/baseline.json` and fails if any figure gets worse. If a
 change improves them, update the baseline in the same PR so the diff shows it:
