@@ -183,9 +183,13 @@ motor heurístico, como siempre.
 | `heuristic` | Solo el motor heurístico, sin LLM | No |
 
 ```bash
-ollama pull qwen3.5:9b
-python -m hawksift.cli --log /var/log/auth.log --llm ollama:qwen3.5:9b
+ollama pull qwen3:8b
+python -m hawksift.cli --log /var/log/auth.log --llm ollama:qwen3:8b
 ```
+
+`qwen3:8b` es el modelo local medido en el [banco de pruebas](#evaluar-la-detección)
+(cabe en una GPU de 8 GB). Los modelos de 3–4B funcionan, pero a veces escriben mal la IP
+y esa respuesta se descarta.
 
 Todos los proveedores salvo `groq` usan el mismo adaptador: `POST /chat/completions` con
 `response_format` de esquema JSON, y la respuesta se valida con Pydantic. Si la URL no es
@@ -308,13 +312,15 @@ Con un LLM local sobre el mismo conjunto:
 | `lmstudio:qwen3-4b-instruct-2507-mlx` (0.3, MacBook Air 8 GB) | 100 % | 8,7 % | 16,0 % | 0 | 11 | 0 |
 | `heuristic` (0.4) | 93,9 % | 100 % | 96,8 % | 3 | 0 | 0 |
 | `ollama:qwen3:4b-instruct` (0.4, RTX 4070) | 95,5 % | 91,3 % | 93,3 % | 2 | 31 | 6 |
+| `ollama:qwen3:8b` (0.4, RTX 4070) | 97,9 % | 100 % | 98,9 % | 1 | 31 | 0 |
 
 En la 0.3 el LLM quitaba los falsos positivos pero no veía los ataques lentos ni los
-distribuidos, porque no le llegaban. En la 0.4 le llegan: el modelo de 4B marca como
-maliciosas casi todas las IPs de la campaña con solo una o dos líneas cada una, gracias a
-la nota de contexto. Sus 6 fallos son respuestas con la IP mal escrita (`203.0._113.207`),
-que el adaptador rechaza; en esos ciclos decide el heurístico. Un modelo mayor, o Groq,
-debería cometer menos errores de ese tipo.
+distribuidos, porque no le llegaban. En la 0.4 le llegan, con una nota de contexto que le
+permite juzgar IPs con solo una o dos líneas. El modelo de 4B escribía mal la IP en 6 de
+31 respuestas (`203.0._113.207`), que el adaptador rechaza y en las que decide el
+heurístico. Qwen3 8B no falla ninguna, detecta todos los ataques y deja un solo falso
+positivo (uno de los dos usuarios que se equivocan de contraseña). Tarda unos 15 s por
+llamada porque razona antes de responder; el banco completo, unos 7 minutos.
 
 La CI ejecuta `evaluate --baseline bench/baseline.json` y falla si alguna cifra empeora. Si
 un cambio las mejora, actualiza el baseline en el mismo PR para que el diff lo muestre:
