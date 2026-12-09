@@ -31,7 +31,7 @@ def test_setup_logging_supports_standard_and_json_formats() -> None:
 
 
 def test_setup_logging_rejects_unknown_level() -> None:
-    with pytest.raises(ValueError, match="inválido"):
+    with pytest.raises(ValueError, match="Invalid"):
         setup_logging("NOT_A_LEVEL")
 
 

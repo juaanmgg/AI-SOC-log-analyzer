@@ -1,4 +1,4 @@
-"""LogTailer: bytes inválidos, rotación sin pérdida de líneas y truncado."""
+"""LogTailer: invalid bytes, rotation without losing lines, and truncation."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -8,15 +8,15 @@ from hawksift.services.tailer import LogTailer
 
 
 class _Stop(Exception):
-    """Fin del guion de la prueba."""
+    """End of the test script."""
 
 
 def _run(path: Path, actions: list[Callable[[], None]]) -> list[str]:
-    """Sigue ``path`` ejecutando una acción en cada espera (sin datos nuevos).
+    """Follows ``path`` running one action on each wait (no new data).
 
-    Las esperas reales se sustituyen por un guion determinista: cada vez que el
-    tailer no encuentra datos y va a dormir, se ejecuta la siguiente acción; al
-    agotarlas se detiene. Una línea que el tailer no lea nunca aparece en la salida.
+    Real waits are replaced by a deterministic script: each time the tailer finds no
+    data and is about to sleep, the next action runs; when they run out it stops. A
+    line the tailer never reads does not appear in the output.
     """
     script = iter(actions)
 
@@ -58,10 +58,10 @@ def test_first_open_skips_history_but_rotated_file_is_read_from_start(tmp_path: 
     path.write_text("historic line\n", encoding="utf-8")
 
     def rotate_with_content() -> None:
-        # Línea escrita en el archivo antiguo justo antes de rotarlo.
+        # Line written to the old file right before rotating it.
         _append(path, b"before-rotation\n")()
         path.rename(tmp_path / "auth.log.1")
-        # El nuevo archivo ya tiene líneas cuando el tailer detecta la rotación.
+        # The new file already has lines when the tailer detects the rotation.
         path.write_text("rotated-1\nrotated-2\n", encoding="utf-8")
 
     lines = _run(path, [_append(path, b"live\n"), rotate_with_content])
@@ -74,7 +74,7 @@ def test_truncated_file_is_read_again_from_start(tmp_path: Path) -> None:
     path.touch()
 
     def truncate_and_write() -> None:
-        # copytruncate: mismo inodo, tamaño menor que la posición actual.
+        # copytruncate: same inode, size smaller than the current position.
         with path.open("w", encoding="utf-8") as file:
             file.write("after-truncate\n")
 
@@ -88,7 +88,7 @@ def test_waits_for_missing_file_then_reads_it_from_start(tmp_path: Path) -> None
 
     lines = _run(path, [lambda: path.write_text("first\n", encoding="utf-8")])
 
-    # El archivo no existía al arrancar: todo su contenido es nuevo y no se omite.
+    # The file did not exist at startup: all its content is new and is not skipped.
     assert lines == ["first\n"]
 
 
@@ -115,4 +115,4 @@ def test_on_idle_is_called_whenever_there_is_no_new_data(tmp_path: Path) -> None
             pass
 
     assert lines == ["one\n"]
-    assert idle_calls == [0, 1, 1]  # antes de cada espera sin datos
+    assert idle_calls == [0, 1, 1]  # before each wait without data

@@ -1,4 +1,4 @@
-"""Selección de IPs candidatas: sin reenviar bloqueos vigentes ni repetir en cooldown."""
+"""Candidate IP selection: no resending of active blocks and no repeats in cooldown."""
 
 from unittest.mock import MagicMock, patch
 
@@ -88,14 +88,14 @@ def test_cycle_does_not_resend_same_window_in_dry_run(database: DatabaseManager)
     clock = FakeClock()
     selector = CandidateSelector(database, threshold=3, cooldown_seconds=60, clock=clock)
     analyzer = MagicMock()
-    analyzer.process.return_value = {"acciones_ejecutadas": ["Simulada: 203.0.113.9 - X"]}
+    analyzer.process.return_value = {"acciones_ejecutadas": ["Simulated: 203.0.113.9 - X"]}
 
     first = cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
     clock.now += 10
     second = cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
 
     analyzer.process.assert_called_once_with({"203.0.113.9": ATTACK_LINES})
-    assert first == {"acciones_ejecutadas": ["Simulada: 203.0.113.9 - X"]}
+    assert first == {"acciones_ejecutadas": ["Simulated: 203.0.113.9 - X"]}
     assert second is None
 
 
@@ -107,12 +107,12 @@ def test_cycle_skips_ip_blocked_in_previous_cycle(database: DatabaseManager) -> 
     def block(grouped: dict[str, list[str]]) -> dict[str, list[str]]:
         for ip in grouped:
             database.registrar_amenaza(ip, "ES", "Fuerza Bruta", "Alta", 1)
-        return {"acciones_ejecutadas": [f"Bloqueada: {ip}" for ip in grouped]}
+        return {"acciones_ejecutadas": [f"Blocked: {ip}" for ip in grouped]}
 
     analyzer.process.side_effect = block
 
     cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
-    clock.now += 10  # cooldown vencido: solo el bloqueo vigente evita el reenvío
+    clock.now += 10  # cooldown over: only the active block prevents resending
     cli.run_analysis_cycle(ATTACK_LINES, selector, analyzer)
 
     analyzer.process.assert_called_once()
@@ -187,7 +187,7 @@ def test_candidates_of_failed_cycle_are_retried_in_the_next_one(database: Databa
     for line in ATTACK_LINES:
         monitor.add_line(line)
 
-    for _ in range(3):  # falla, se reintenta con éxito y queda en cooldown
+    for _ in range(3):  # fails, is retried successfully and stays in cooldown
         clock.now += 10
         monitor.tick()
 

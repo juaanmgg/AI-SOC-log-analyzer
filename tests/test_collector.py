@@ -1,4 +1,4 @@
-"""Recolección de líneas sospechosas y extracción de la IP origen."""
+"""Collection of suspicious lines and extraction of the source IP."""
 
 from unittest.mock import MagicMock
 
@@ -36,8 +36,8 @@ SSH_IPV6 = [
 def test_collects_auth_log_lines_by_source_ip() -> None:
     result = collect_suspicious_logs(AUTH_LOG)
 
-    # La línea PAM ("authentication failure") no coincide con las palabras clave: sshd
-    # ya registra "Failed password" para el mismo intento y no se cuenta dos veces.
+    # The PAM line ("authentication failure") does not match the keywords: sshd already
+    # logs "Failed password" for the same attempt and it is not counted twice.
     assert result == {
         "203.0.113.45": [AUTH_LOG[0]],
         "198.51.100.22": [AUTH_LOG[1]],
@@ -61,25 +61,25 @@ def test_collects_ssh_from_ipv6_with_normalized_key() -> None:
 @pytest.mark.parametrize(
     ("line", "expected"),
     [
-        # Formato clave=valor de PAM
+        # PAM key=value format
         (AUTH_LOG[2], "192.0.2.77"),
-        # Prefijo ::ffff: de IPv4 mapeada
+        # ::ffff: prefix of a mapped IPv4
         ("sshd: Failed password for root from ::ffff:203.0.113.99 port 1 ssh2", "203.0.113.99"),
-        # Corchetes, con y sin puerto
+        # Brackets, with and without a port
         ("Failed password for root from [2001:db8::9] port 22", "2001:db8::9"),
         ("Failed login from [2001:db8::9]:2222", "2001:db8::9"),
-        # Puntuación final
+        # Trailing punctuation
         ("Unauthorized access from 198.51.100.4.", "198.51.100.4"),
         ("ERROR: denied from 2001:db8::1, retrying", "2001:db8::1"),
-        # Error log de nginx: la IP va tras "client:" con coma final
+        # nginx error log: the IP comes after "client:" with a trailing comma
         (
             '2026/12/02 10:00:00 [error] 12#12: *1 open() "/x" failed (2: No such file), '
             'client: 203.0.113.11, server: _, request: "GET /x HTTP/1.1"',
             "203.0.113.11",
         ),
-        # Error log de Apache 2.4: [client IP:puerto]
+        # Apache 2.4 error log: [client IP:port]
         ("[core:error] [pid 1] [client 203.0.113.12:51234] AH00126: Invalid URI", "203.0.113.12"),
-        # Un nombre de usuario controlado por el atacante no suplanta la IP real
+        # A user name controlled by the attacker does not impersonate the real IP
         (
             "sshd: Failed password for invalid user x from 10.0.0.1 from 203.0.113.5 port 22 ssh2",
             "203.0.113.5",
@@ -88,7 +88,7 @@ def test_collects_ssh_from_ipv6_with_normalized_key() -> None:
             "sshd: Connection closed by invalid user 10.0.0.1 203.0.113.66 port 4444 [preauth]",
             "203.0.113.66",
         ),
-        # En un access log manda el primer campo aunque el User-Agent contenga "from IP"
+        # In an access log the first field wins even if the User-Agent contains "from IP"
         (
             '203.0.113.70 - - [02/Dec/2026:10:00:00 +0000] "GET /x HTTP/1.1" 404 1 "-" '
             '"bot from 10.0.0.1"',
@@ -106,7 +106,7 @@ def test_extract_source_ip(line: str, expected: str | None) -> None:
 def test_keyword_match_is_case_insensitive_and_word_bounded() -> None:
     lines = [
         "FAILED password for root from 203.0.113.20 port 1",
-        "GET /image-4040.png from 203.0.113.21 port 2",  # 4040 no es 404
+        "GET /image-4040.png from 203.0.113.21 port 2",  # 4040 is not 404
         "status=200 from 203.0.113.22 port 3",
     ]
 

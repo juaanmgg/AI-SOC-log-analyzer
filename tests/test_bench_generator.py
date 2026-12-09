@@ -1,4 +1,4 @@
-"""Generador de escenarios sintéticos del banco de pruebas."""
+"""Synthetic scenario generator of the benchmark."""
 
 import ipaddress
 import json
@@ -120,7 +120,7 @@ def test_fast_brute_force_and_web_scan_are_bursts(dataset) -> None:
 
 
 def test_false_positive_traps_look_suspicious_but_are_benign(dataset) -> None:
-    """Usuario despistado y enlace roto superan el umbral 3 del colector y son legítimos."""
+    """The careless user and the broken link pass the collector's threshold of 3 and are legitimate."""
     suspicious = collect_suspicious_logs(event.line for event in dataset.events)
     traps = _ips(dataset, "usuario_despistado") + _ips(dataset, "enlace_roto")
 
@@ -137,9 +137,9 @@ def test_scenario_subset_and_validation() -> None:
 
     assert {label.scenario for label in subset.labels} == {"escaneo_web"}
     assert subset.lines("auth") == []
-    with pytest.raises(ValueError, match="desconocidos"):
+    with pytest.raises(ValueError, match="Unknown"):
         generate_dataset(scenarios=["no_existe"])
-    with pytest.raises(ValueError, match="positivo"):
+    with pytest.raises(ValueError, match="positive"):
         generate_dataset(hours=0)
 
 
@@ -176,7 +176,7 @@ def test_cli_generate_writes_dataset(tmp_path: Path, capsys: pytest.CaptureFixtu
         "labels.jsonl",
         "meta.json",
     }
-    assert "IPs etiquetadas" in capsys.readouterr().out
+    assert "labeled IPs" in capsys.readouterr().out
 
 
 def test_cli_generate_rejects_non_positive_hours(tmp_path: Path) -> None:

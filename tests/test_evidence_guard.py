@@ -1,4 +1,4 @@
-"""El analizador solo actúa sobre IPs presentes en la evidencia y respeta la whitelist."""
+"""The analyzer only acts on IPs present in the evidence and respects the whitelist."""
 
 import logging
 from unittest.mock import MagicMock
@@ -64,8 +64,8 @@ def test_llm_ip_outside_evidence_is_never_blocked(caplog: pytest.LogCaptureFixtu
         result = _analyzer(detector, firewall).process(INJECTION_LOGS)
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == ["Descartada (no está en la evidencia): 10.0.0.1"]
-    assert "no está en la evidencia" in caplog.text
+    assert result["acciones_ejecutadas"] == ["Discarded (not in the evidence): 10.0.0.1"]
+    assert "not in the evidence" in caplog.text
 
 
 def test_llm_ip_in_evidence_is_still_blocked_alongside_discarded_ones() -> None:
@@ -77,8 +77,8 @@ def test_llm_ip_in_evidence_is_still_blocked_alongside_discarded_ones() -> None:
 
     firewall.block_ip.assert_called_once_with("203.0.113.5")
     assert result["acciones_ejecutadas"] == [
-        "Descartada (no está en la evidencia): 10.0.0.1",
-        "Bloqueada: 203.0.113.5 (ES) - Fuerza Bruta",
+        "Discarded (not in the evidence): 10.0.0.1",
+        "Blocked: 203.0.113.5 (ES) - Fuerza Bruta",
     ]
 
 
@@ -109,7 +109,7 @@ def test_heuristic_fallback_result_is_also_restricted_to_evidence() -> None:
     result = _analyzer(detector, firewall, fallback=fallback).process(INJECTION_LOGS)
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == ["Descartada (no está en la evidencia): 10.0.0.1"]
+    assert result["acciones_ejecutadas"] == ["Discarded (not in the evidence): 10.0.0.1"]
 
 
 def test_whitelisted_cidr_range_is_not_blocked() -> None:
@@ -122,7 +122,7 @@ def test_whitelisted_cidr_range_is_not_blocked() -> None:
     )
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == ["Ignorada (Whitelist): 203.0.113.5"]
+    assert result["acciones_ejecutadas"] == ["Ignored (whitelist): 203.0.113.5"]
 
 
 def test_plain_set_whitelist_keeps_working_and_includes_loopback() -> None:
@@ -135,8 +135,8 @@ def test_plain_set_whitelist_keeps_working_and_includes_loopback() -> None:
 
     firewall.block_ip.assert_not_called()
     assert result["acciones_ejecutadas"] == [
-        "Ignorada (Whitelist): 127.0.0.2",
-        "Ignorada (Whitelist): 203.0.113.5",
+        "Ignored (whitelist): 127.0.0.2",
+        "Ignored (whitelist): 203.0.113.5",
     ]
 
 
@@ -172,13 +172,13 @@ def test_whitelist_file_ignores_comments_and_warns_on_invalid_lines(
 ) -> None:
     path = tmp_path / "whitelist.txt"
     path.write_text(
-        "# Red de gestión\n"
+        "# Management network\n"
         "192.168.1.0/24\n"
         "\n"
         "   \n"
-        "10.0.0.5   # puerta de enlace\n"
+        "10.0.0.5   # gateway\n"
         "# 203.0.113.99\n"
-        "no-es-una-ip\n"
+        "not-an-ip\n"
         "300.1.1.1\n",
         encoding="utf-8",
     )
@@ -192,7 +192,7 @@ def test_whitelist_file_ignores_comments_and_warns_on_invalid_lines(
     assert "127.0.0.1" in whitelist
     warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
     assert len(warnings) == 2
-    assert "no-es-una-ip" in caplog.text
+    assert "not-an-ip" in caplog.text
     assert "300.1.1.1" in caplog.text
 
 

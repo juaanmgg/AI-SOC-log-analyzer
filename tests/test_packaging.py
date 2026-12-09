@@ -1,4 +1,4 @@
-"""Empaquetado: la imagen Docker instala el paquete y arranca la CLI modular."""
+"""Packaging: the Docker image installs the package and starts the modular CLI."""
 
 import json
 import logging
@@ -60,7 +60,7 @@ def test_old_package_name_is_gone_and_rename_is_documented() -> None:
     assert importlib.util.find_spec("ai_soc") is None
     assert 'name = "hawksift"' in pyproject
     assert 'hawksift = "hawksift.cli:main"' in pyproject
-    breaking = _changelog_section("⚠️ Cambios incompatibles", "Sin publicar")
+    breaking = _changelog_section("⚠️ Breaking changes", "Unreleased")
     assert "python -m ai_soc.cli" in breaking
     assert "hawksift" in breaking
 
@@ -113,7 +113,7 @@ def _changelog_section(title: str, version: str) -> str:
 
 
 def test_changelog_lists_min_severity_default_and_db_migration_as_breaking() -> None:
-    breaking = _changelog_section("⚠️ Cambios incompatibles", "0.2.0")
+    breaking = _changelog_section("⚠️ Breaking changes", "0.2.0")
 
     assert "--min-severity" in breaking
     assert "Baja" in breaking
@@ -140,7 +140,7 @@ def test_ci_has_docker_smoke_job() -> None:
 
 @pytest.mark.skipif(
     sys.platform == "win32",
-    reason="script de bash para Mac/Linux; en Windows `bash` suele ser el lanzador de WSL",
+    reason="bash script for Mac/Linux; on Windows `bash` is usually the WSL launcher",
 )
 def test_e2e_vm_script_is_valid_bash() -> None:
     import os
@@ -165,5 +165,5 @@ def test_e2e_vm_script_is_documented() -> None:
     assert (ROOT / "scripts" / "e2e_vm.sh").is_file()
     assert (ROOT / "scripts" / "e2e_guest.py").is_file()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "## Prueba E2E en VM" in readme
+    assert "## E2E test in a VM" in readme
     assert "scripts/e2e_vm.sh" in readme
