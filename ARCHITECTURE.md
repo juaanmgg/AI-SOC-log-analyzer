@@ -80,10 +80,13 @@ src/hawksift/
 
 ## Data contracts
 
-- `ThreatItem`: `ip` is a valid IP address, `tipo` (type) is text and `severidad`
-  (severity) is one of `Baja`, `Media`, `Alta` or `Crítica` (low, medium, high, critical).
-- `ThreatReport`: holds a list of `ThreatItem` under `amenazas` (threats).
+- `ThreatItem`: `ip` is a valid IP address, `type` is text and `severity` is one of
+  `Low`, `Medium`, `High` or `Critical`. `SeverityEnum.parse` also accepts the Spanish
+  values used up to 0.3 (`Baja`, `Media`, `Alta`, `Crítica`) until 0.5.
+- `ThreatReport`: holds a list of `ThreatItem` under `threats`.
 - `DatabaseRecord`: a persisted threat with an optional `id`, expiry, active state and the
-  same classification data.
+  same classification data. In SQLite it is a row of the `threats` table; a 0.3 database
+  (`amenazas` table, Spanish columns) is migrated in place when `DatabaseManager` opens
+  it.
 - `FirewallAdapter.block_ip` and `unblock_ip` return `True` only if the system command
   finishes successfully.

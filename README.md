@@ -139,9 +139,9 @@ Arguments:
   `--llm groq`.
 - `--llm-url`, `--llm-key`, `--llm-timeout`: base URL, key (or `LLM_API_KEY`) and timeout
   in seconds for OpenAI-compatible providers.
-- `--min-severity`: minimum severity to block: `Baja` (low), `Media` (medium), `Alta`
-  (high) or `Crítica` (critical) (default: `Media`). Threats below it are recorded as
-  ignored.
+- `--min-severity`: minimum severity to block: `Low`, `Medium`, `High` or `Critical`
+  (default: `Medium`). Threats below it are recorded as ignored. The Spanish values used
+  up to 0.3 (`Baja`, `Media`, `Alta`, `Crítica`) still work, with a warning, until 0.5.
 - `--auto-block`: allows real blocks; off by default.
 - `--dry-run`: shows the actions without running them.
 - `--json-logs`: emits records as structured JSON.

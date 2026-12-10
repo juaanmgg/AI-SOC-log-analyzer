@@ -8,6 +8,33 @@ project uses [semantic versioning](https://semver.org/).
 
 ### ⚠️ Breaking changes
 
+- **The data contract is now in English.** Severities are `Low`, `Medium`, `High` and
+  `Critical` (formerly `Baja`, `Media`, `Alta` and `Crítica`); the LLM answers with
+  `threats`, `type` and `severity` (formerly `amenazas`, `tipo` and `severidad`); the
+  `actions` list replaces `acciones_ejecutadas`; JSON logs use the `type` key instead of
+  `tipo`; the country fallback is `Unknown`. The system prompt, the schema hint and the
+  context notes sent to the LLM are in English too.
+
+  ```bash
+  # Before
+  hawksift --log /var/log/auth.log --min-severity Alta
+  # Now
+  hawksift --log /var/log/auth.log --min-severity High
+  ```
+
+  `--min-severity` still accepts the Spanish values, case-insensitively, with a warning in
+  the log; they stop working in 0.5. **The database migrates itself** the first time 0.4
+  opens it: the `amenazas` table becomes `threats` (columns `detected_at`, `country`,
+  `type`, `severity`, `expires_at`, `active`) and the values HawkSift wrote in Spanish
+  are translated. Back up `threat_intel.db` if you may go back to 0.3, which cannot read
+  the new schema. If you queried the database yourself, update the table and column
+  names. In Python, `DatabaseManager` methods are renamed: `record_threat`,
+  `is_actively_blocked`, `get_expired_ips` and `mark_unblocked`.
+- **Benchmark datasets use English scenario names** (`careless_user`, `broken_link`,
+  `fast_brute_force`, `slow_brute_force`, `distributed_attack`, `web_scan`) and the
+  `type` field in `labels.jsonl`; `generator_version` is now 2. Regenerate datasets
+  written with 0.3 (`hawksift generate --out ...`) and baselines
+  (`--write-baseline`): the figures do not change.
 - **The project is now called HawkSift.** The Python package is `hawksift` (formerly
   `ai_soc`), the distribution is `hawksift` (formerly `ai-soc-log-analyzer`) and there is a
   `hawksift` command in addition to `python -m hawksift.cli`. There is no alias for the old
@@ -40,10 +67,9 @@ project uses [semantic versioning](https://semver.org/).
 ### Changed
 
 - The whole project is now in English: README, documentation, CHANGELOG, CLI help, log
-  and error messages, comments and tests. Behavior does not change: severities
-  (`Baja`/`Media`/`Alta`/`Crítica`), JSON and database fields and the LLM prompt are still
-  the same for now. If you filtered HawkSift's logs by their Spanish text, update those
-  filters.
+  and error messages, comments and tests. If you filtered HawkSift's logs by their
+  Spanish text, update those filters. The data contract changed too: see "Breaking
+  changes".
 - Slow and distributed attack detection is on by default: with `--auto-block`, HawkSift
   may block IPs that in 0.3 did not reach the window threshold (for example, an IP with a
   single attempt inside a campaign). The whitelist and `--min-severity` still apply. To go
@@ -127,7 +153,7 @@ project uses [semantic versioning](https://semver.org/).
 - `langchain-core` and `requests` are no longer direct dependencies.
 - **New default threshold `--min-severity Media`:** `Baja` severity threats, which used
   to be blocked, are now recorded as ignored. To get the previous behavior back use
-  `--min-severity Baja`.
+  `--min-severity Baja` (`Medium` and `Low` since 0.4).
 
 #### Database migration in Docker
 
