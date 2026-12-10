@@ -6,7 +6,7 @@ from hawksift.domain.models import SeverityEnum, ThreatItem, ThreatReport
 
 def test_groq_detector_uses_pydantic_structured_output() -> None:
     expected = ThreatReport(
-        amenazas=[ThreatItem(ip="8.8.8.8", tipo="Scanner", severidad=SeverityEnum.MEDIA)]
+        threats=[ThreatItem(ip="8.8.8.8", type="Scanner", severity=SeverityEnum.MEDIUM)]
     )
     fake_chain = MagicMock()
     fake_chain.invoke.return_value = expected

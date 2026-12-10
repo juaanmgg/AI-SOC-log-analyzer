@@ -39,7 +39,7 @@ def test_geoip_timeout_degrades_after_retries() -> None:
 
     client = httpx.Client(transport=httpx.MockTransport(fail))
     adapter = HTTPXGeoIPAdapter(client=client)
-    assert adapter.get_country("8.8.8.8") == "Desconocido"
+    assert adapter.get_country("8.8.8.8") == "Unknown"
     assert calls == 3
     client.close()
 
@@ -77,11 +77,11 @@ def test_database_wal_allows_concurrent_writes(tmp_path) -> None:
     def write_records(offset: int) -> None:
         try:
             for index in range(10):
-                database.registrar_amenaza(
+                database.record_threat(
                     f"192.0.2.{offset + index}",
                     "TEST",
                     "Scanner",
-                    "Media",
+                    "Medium",
                     1,
                 )
         except Exception as error:

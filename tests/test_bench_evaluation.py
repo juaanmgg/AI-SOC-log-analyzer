@@ -50,8 +50,8 @@ class FixedDetector:
 
     def analyze(self, evidence: str) -> ThreatReport:
         return ThreatReport(
-            amenazas=[
-                ThreatItem(ip=ipaddress.ip_address(ip), tipo="Prueba", severidad=severity)
+            threats=[
+                ThreatItem(ip=ipaddress.ip_address(ip), type="Prueba", severity=severity)
                 for ip, severity in self.threats
             ]
         )
@@ -79,7 +79,7 @@ def test_whitelisted_ip_is_never_blocked() -> None:
 
 def test_detector_decides_and_is_called_once_per_cycle() -> None:
     events = sorted(_burst(ATTACKER, 5) + _burst(OTHER, 5))
-    detector = FixedDetector([(ATTACKER, SeverityEnum.ALTA), ("192.0.2.1", SeverityEnum.ALTA)])
+    detector = FixedDetector([(ATTACKER, SeverityEnum.HIGH), ("192.0.2.1", SeverityEnum.HIGH)])
 
     outcome = replay(events, detector)
 
@@ -89,10 +89,10 @@ def test_detector_decides_and_is_called_once_per_cycle() -> None:
 
 
 def test_min_severity_filters_low_findings() -> None:
-    detector = FixedDetector([(ATTACKER, SeverityEnum.BAJA)])
+    detector = FixedDetector([(ATTACKER, SeverityEnum.LOW)])
 
     assert replay(_burst(ATTACKER, 5), detector).blocked == frozenset()
-    settings = ReplaySettings(min_severity=SeverityEnum.BAJA)
+    settings = ReplaySettings(min_severity=SeverityEnum.LOW)
     assert replay(_burst(ATTACKER, 5), detector, settings).blocked == {ATTACKER}
 
 
@@ -102,7 +102,7 @@ def test_empty_replay() -> None:
 
 def test_analyzer_without_detector_goes_straight_to_heuristics() -> None:
     fallback = MagicMock(spec=HeuristicFallbackAnalyzer)
-    fallback.analyze.return_value = ThreatReport(amenazas=[])
+    fallback.analyze.return_value = ThreatReport(threats=[])
     analyzer = SOCAnalyzer(
         None, fallback, LogSanitizer(), MagicMock(), MagicMock(), MagicMock(), set(), 1
     )
@@ -194,7 +194,7 @@ def test_long_term_correlation_finds_slow_and_distributed_attacks() -> None:
     before = evaluate(dataset, None, "heuristic", without).to_dict()
     after = evaluate(dataset, None, "heuristic").to_dict()
 
-    for name in ("fuerza_bruta_lenta", "ataque_distribuido"):
+    for name in ("slow_brute_force", "distributed_attack"):
         assert before["scenarios"][name]["flagged"] == 0
         assert after["scenarios"][name]["flagged"] == after["scenarios"][name]["total"]
     assert after["false_positive_ips"] == before["false_positive_ips"]
@@ -206,7 +206,7 @@ def test_cli_evaluate_passes_long_term_settings(capsys: pytest.CaptureFixture[st
     assert cli.main(argv) == 0
 
     summary = json.loads(capsys.readouterr().out)
-    assert summary["scenarios"]["fuerza_bruta_lenta"]["flagged"] == 0
+    assert summary["scenarios"]["slow_brute_force"]["flagged"] == 0
 
 
 def test_committed_baseline_matches_current_detection() -> None:
@@ -243,7 +243,7 @@ def test_recording_firewall_and_offline_geoip_have_no_side_effects() -> None:
 
     assert firewall.block_ip(ATTACKER) and firewall.unblock_ip(ATTACKER)
     assert firewall.blocked == [ATTACKER]
-    assert OfflineGeoIP().get_country(ATTACKER) == "Desconocido"
+    assert OfflineGeoIP().get_country(ATTACKER) == "Unknown"
 
 
 def test_cli_evaluate_text_json_and_write_baseline(
@@ -280,7 +280,7 @@ def test_cli_evaluate_with_groq_requires_key(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_cli_evaluate_with_groq_uses_the_detector(capsys: pytest.CaptureFixture[str]) -> None:
     with patch("hawksift.providers.GroqThreatDetector") as detector_class:
-        detector_class.return_value.analyze.return_value = ThreatReport(amenazas=[])
+        detector_class.return_value.analyze.return_value = ThreatReport(threats=[])
         assert cli.main(["evaluate", "--hours", "1", "--llm", "groq", "--groq-key", "k"]) == 0
 
     detector_class.assert_called_once_with("k")

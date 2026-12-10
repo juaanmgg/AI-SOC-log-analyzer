@@ -63,7 +63,7 @@ def test_every_scenario_is_present_and_labels_are_unique(dataset) -> None:
     assert {label.scenario for label in dataset.labels} == set(SCENARIOS)
     assert len(ips) == len(set(ips))
     for label in dataset.labels:
-        assert label.malicious == (label.tipo is not None)
+        assert label.malicious == (label.type is not None)
 
 
 def test_only_documentation_addresses_are_used(dataset) -> None:
@@ -95,7 +95,7 @@ def test_events_are_sorted_and_inside_the_capture(dataset) -> None:
 
 def test_slow_brute_force_never_reaches_three_attempts_per_minute(dataset) -> None:
     by_ip = _events_by_ip(dataset)
-    for ip in _ips(dataset, "fuerza_bruta_lenta"):
+    for ip in _ips(dataset, "slow_brute_force"):
         attempts = by_ip[ip]
         assert len(attempts) >= 30
         for index in range(len(attempts) - 2):
@@ -104,7 +104,7 @@ def test_slow_brute_force_never_reaches_three_attempts_per_minute(dataset) -> No
 
 def test_distributed_attack_uses_many_ips_with_few_attempts(dataset) -> None:
     by_ip = _events_by_ip(dataset)
-    ips = _ips(dataset, "ataque_distribuido")
+    ips = _ips(dataset, "distributed_attack")
 
     assert len(ips) >= 30
     assert all(len(by_ip[ip]) <= 2 for ip in ips)
@@ -112,7 +112,7 @@ def test_distributed_attack_uses_many_ips_with_few_attempts(dataset) -> None:
 
 def test_fast_brute_force_and_web_scan_are_bursts(dataset) -> None:
     by_ip = _events_by_ip(dataset)
-    for scenario, minimum in (("fuerza_bruta_rapida", 30), ("escaneo_web", 40)):
+    for scenario, minimum in (("fast_brute_force", 30), ("web_scan", 40)):
         for ip in _ips(dataset, scenario):
             attempts = by_ip[ip]
             assert len(attempts) >= minimum
@@ -122,20 +122,20 @@ def test_fast_brute_force_and_web_scan_are_bursts(dataset) -> None:
 def test_false_positive_traps_look_suspicious_but_are_benign(dataset) -> None:
     """The careless user and the broken link pass the collector's threshold of 3 and are legitimate."""
     suspicious = collect_suspicious_logs(event.line for event in dataset.events)
-    traps = _ips(dataset, "usuario_despistado") + _ips(dataset, "enlace_roto")
+    traps = _ips(dataset, "careless_user") + _ips(dataset, "broken_link")
 
     assert traps
     for ip in traps:
         assert len(suspicious[ip]) >= 3
-    for ip in _ips(dataset, "usuario_despistado"):
+    for ip in _ips(dataset, "careless_user"):
         last_line = [e.line for e in dataset.events if extract_source_ip(e.line) == ip][-1]
         assert "Accepted password" in last_line
 
 
 def test_scenario_subset_and_validation() -> None:
-    subset = generate_dataset(seed=3, hours=1, scenarios=["escaneo_web"])
+    subset = generate_dataset(seed=3, hours=1, scenarios=["web_scan"])
 
-    assert {label.scenario for label in subset.labels} == {"escaneo_web"}
+    assert {label.scenario for label in subset.labels} == {"web_scan"}
     assert subset.lines("auth") == []
     with pytest.raises(ValueError, match="Unknown"):
         generate_dataset(scenarios=["no_existe"])
@@ -162,7 +162,7 @@ def test_meta_and_labels_files(tmp_path: Path) -> None:
     assert meta["seed"] == 5
     assert meta["hours"] == 1
     assert sum(meta["scenarios"].values()) == len(labels) == len(dataset.labels)
-    assert set(labels[0]) == {"ip", "scenario", "malicious", "tipo"}
+    assert set(labels[0]) == {"ip", "scenario", "malicious", "type"}
 
 
 def test_cli_generate_writes_dataset(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

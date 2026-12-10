@@ -28,11 +28,11 @@ def test_end_to_end_detection_persistence_and_rollback(tmp_path) -> None:
     geoip.get_country.return_value = "ES"
     detector = MagicMock()
     detector.analyze.return_value = ThreatReport(
-        amenazas=[
+        threats=[
             ThreatItem(
                 ip="203.0.113.50",
-                tipo="Fuerza Bruta SSH",
-                severidad=SeverityEnum.ALTA,
+                type="SSH Brute Force",
+                severity=SeverityEnum.HIGH,
             )
         ]
     )
@@ -50,13 +50,13 @@ def test_end_to_end_detection_persistence_and_rollback(tmp_path) -> None:
 
     result = analyzer.process({"203.0.113.50": log_path.read_text(encoding="utf-8").splitlines()})
 
-    assert result["acciones_ejecutadas"] == ["Blocked: 203.0.113.50 (ES) - Fuerza Bruta SSH"]
+    assert result["actions"] == ["Blocked: 203.0.113.50 (ES) - SSH Brute Force"]
     with database._connection() as connection:
         active = connection.execute(
-            "SELECT activo FROM amenazas WHERE ip = ?", ("203.0.113.50",)
+            "SELECT active FROM threats WHERE ip = ?", ("203.0.113.50",)
         ).fetchone()[0]
         connection.execute(
-            "UPDATE amenazas SET expira_en = ? WHERE ip = ?",
+            "UPDATE threats SET expires_at = ? WHERE ip = ?",
             ("2000-01-01T00:00:00+00:00", "203.0.113.50"),
         )
     assert active == 1
@@ -67,7 +67,7 @@ def test_end_to_end_detection_persistence_and_rollback(tmp_path) -> None:
     firewall.unblock_ip.assert_called_once_with("203.0.113.50")
     with sqlite3.connect(tmp_path / "threats.db") as connection:
         inactive = connection.execute(
-            "SELECT activo FROM amenazas WHERE ip = ?", ("203.0.113.50",)
+            "SELECT active FROM threats WHERE ip = ?", ("203.0.113.50",)
         ).fetchone()[0]
     assert inactive == 0
 
@@ -75,7 +75,7 @@ def test_end_to_end_detection_persistence_and_rollback(tmp_path) -> None:
 def test_analyzer_processes_firewall_failure_without_persisting() -> None:
     detector = MagicMock()
     detector.analyze.return_value = ThreatReport(
-        amenazas=[ThreatItem(ip="198.51.100.8", tipo="Scanner", severidad=SeverityEnum.MEDIA)]
+        threats=[ThreatItem(ip="198.51.100.8", type="Scanner", severity=SeverityEnum.MEDIUM)]
     )
     database = MagicMock()
     firewall = MagicMock(spec=FirewallAdapter)
@@ -94,14 +94,14 @@ def test_analyzer_processes_firewall_failure_without_persisting() -> None:
 
     result = analyzer.process({"198.51.100.8": ["error"]})
 
-    assert result["acciones_ejecutadas"] == ["Firewall error: 198.51.100.8"]
-    database.registrar_amenaza.assert_not_called()
+    assert result["actions"] == ["Firewall error: 198.51.100.8"]
+    database.record_threat.assert_not_called()
 
 
 def test_dry_run_never_touches_firewall_database_or_geoip() -> None:
     detector = MagicMock()
     detector.analyze.return_value = ThreatReport(
-        amenazas=[ThreatItem(ip="198.51.100.9", tipo="Scanner", severidad=SeverityEnum.ALTA)]
+        threats=[ThreatItem(ip="198.51.100.9", type="Scanner", severity=SeverityEnum.HIGH)]
     )
     database = MagicMock()
     firewall = MagicMock(spec=FirewallAdapter)
@@ -121,7 +121,7 @@ def test_dry_run_never_touches_firewall_database_or_geoip() -> None:
 
     result = analyzer.process({"198.51.100.9": ["Failed password from 198.51.100.9"]})
 
-    assert result["acciones_ejecutadas"] == ["Simulated: 198.51.100.9 - Scanner"]
+    assert result["actions"] == ["Simulated: 198.51.100.9 - Scanner"]
     firewall.block_ip.assert_not_called()
-    database.registrar_amenaza.assert_not_called()
+    database.record_threat.assert_not_called()
     geoip.get_country.assert_not_called()

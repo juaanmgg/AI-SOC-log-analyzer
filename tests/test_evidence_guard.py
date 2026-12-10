@@ -24,7 +24,7 @@ INJECTION_LOGS = {
 
 def _report(*ips: str) -> ThreatReport:
     return ThreatReport(
-        amenazas=[ThreatItem(ip=ip, tipo="Fuerza Bruta", severidad=SeverityEnum.ALTA) for ip in ips]
+        threats=[ThreatItem(ip=ip, type="Brute Force", severity=SeverityEnum.HIGH) for ip in ips]
     )
 
 
@@ -64,7 +64,7 @@ def test_llm_ip_outside_evidence_is_never_blocked(caplog: pytest.LogCaptureFixtu
         result = _analyzer(detector, firewall).process(INJECTION_LOGS)
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == ["Discarded (not in the evidence): 10.0.0.1"]
+    assert result["actions"] == ["Discarded (not in the evidence): 10.0.0.1"]
     assert "not in the evidence" in caplog.text
 
 
@@ -76,9 +76,9 @@ def test_llm_ip_in_evidence_is_still_blocked_alongside_discarded_ones() -> None:
     result = _analyzer(detector, firewall).process(INJECTION_LOGS)
 
     firewall.block_ip.assert_called_once_with("203.0.113.5")
-    assert result["acciones_ejecutadas"] == [
+    assert result["actions"] == [
         "Discarded (not in the evidence): 10.0.0.1",
-        "Blocked: 203.0.113.5 (ES) - Fuerza Bruta",
+        "Blocked: 203.0.113.5 (ES) - Brute Force",
     ]
 
 
@@ -109,7 +109,7 @@ def test_heuristic_fallback_result_is_also_restricted_to_evidence() -> None:
     result = _analyzer(detector, firewall, fallback=fallback).process(INJECTION_LOGS)
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == ["Discarded (not in the evidence): 10.0.0.1"]
+    assert result["actions"] == ["Discarded (not in the evidence): 10.0.0.1"]
 
 
 def test_whitelisted_cidr_range_is_not_blocked() -> None:
@@ -122,7 +122,7 @@ def test_whitelisted_cidr_range_is_not_blocked() -> None:
     )
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == ["Ignored (whitelist): 203.0.113.5"]
+    assert result["actions"] == ["Ignored (whitelist): 203.0.113.5"]
 
 
 def test_plain_set_whitelist_keeps_working_and_includes_loopback() -> None:
@@ -134,7 +134,7 @@ def test_plain_set_whitelist_keeps_working_and_includes_loopback() -> None:
     result = _analyzer(detector, firewall, whitelist={"203.0.113.5"}).process(logs)
 
     firewall.block_ip.assert_not_called()
-    assert result["acciones_ejecutadas"] == [
+    assert result["actions"] == [
         "Ignored (whitelist): 127.0.0.2",
         "Ignored (whitelist): 203.0.113.5",
     ]

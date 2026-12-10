@@ -143,7 +143,7 @@ def test_heuristic_web_signature_fires_on_combined_access_logs() -> None:
 
     report = HeuristicFallbackAnalyzer().analyze(grouped)
 
-    assert {str(threat.ip): threat.tipo for threat in report.amenazas} == {
+    assert {str(threat.ip): threat.type for threat in report.threats} == {
         "203.0.113.7": "Web Scanner / Probing",
         "198.51.100.30": "Web Scanner / Probing",
         "2001:db8::7": "Web Scanner / Probing",
@@ -152,7 +152,7 @@ def test_heuristic_web_signature_fires_on_combined_access_logs() -> None:
 
 def test_cli_cycle_uses_collector_for_ipv6_ssh() -> None:
     database = MagicMock()
-    database.ip_bloqueada_activa.return_value = False
+    database.is_actively_blocked.return_value = False
     selector = CandidateSelector(database, threshold=2, cooldown_seconds=60)
     analyzer = MagicMock()
 

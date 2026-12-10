@@ -24,19 +24,19 @@ def test_sanitizer_puts_hawksift_context_outside_the_untrusted_block() -> None:
     logs = {"203.0.113.10": ["Failed password"], "203.0.113.11": ["Failed password"]}
 
     evidence = sanitizer.wrap_untrusted_content(
-        logs, {"203.0.113.10": "Patrón lento: 12 fallos <b>\x1b[31m"}
+        logs, {"203.0.113.10": "Slow pattern: 12 failures <b>\x1b[31m"}
     )
 
     context_at = evidence.index('<hawksift_context ip="203.0.113.10">')
     assert context_at < evidence.index('<untrusted_evidence ip="203.0.113.10">')
-    assert "Patrón lento: 12 fallos &lt;b&gt;</hawksift_context>" in evidence
+    assert "Slow pattern: 12 failures &lt;b&gt;</hawksift_context>" in evidence
     assert "\x1b" not in evidence
     assert evidence.count("<hawksift_context") == 1
 
 
 def test_analyzer_passes_context_to_the_llm_but_not_to_the_heuristic() -> None:
     detector = MagicMock()
-    detector.analyze.return_value.amenazas = []
+    detector.analyze.return_value.threats = []
     analyzer = SOCAnalyzer(
         detector=detector,
         fallback=HeuristicFallbackAnalyzer(),
@@ -48,7 +48,7 @@ def test_analyzer_passes_context_to_the_llm_but_not_to_the_heuristic() -> None:
         ban_time_hours=1,
     )
 
-    analyzer.process({"203.0.113.10": ["Failed password"]}, {"203.0.113.10": "Campaña"})
+    analyzer.process({"203.0.113.10": ["Failed password"]}, {"203.0.113.10": "Campaign"})
 
     assert "<hawksift_context" in detector.analyze.call_args.args[0]
 
@@ -64,7 +64,7 @@ def test_sanitizer_aggregates_repeated_and_variable_lines() -> None:
         ]
     )
 
-    assert result == ["[Repetido 3x] Failed password from 203.0.113.10"]
+    assert result == ["[Repeated 3x] Failed password from 203.0.113.10"]
 
 
 def test_analyzer_uses_heuristic_fallback_when_llm_fails(caplog) -> None:
@@ -90,6 +90,6 @@ def test_analyzer_uses_heuristic_fallback_when_llm_fails(caplog) -> None:
 
     report = analyzer.analyze(logs)
 
-    assert report.amenazas[0].tipo == "Fuerza Bruta SSH"
-    assert report.amenazas[0].severidad is SeverityEnum.ALTA
+    assert report.threats[0].type == "SSH Brute Force"
+    assert report.threats[0].severity is SeverityEnum.HIGH
     assert "LLM unreachable" in caplog.text
