@@ -61,6 +61,10 @@ project uses [semantic versioning](https://semver.org/).
   `--long-window-hours` (6), `--slow-threshold` (10) and `--campaign-min-ips` (10). In the
   benchmark (seed 42, heuristic engine) recall goes from 9 % to 100 % with no new false
   positives.
+- Releases are published automatically from a `vX.Y.Z` tag: on PyPI (`pipx install
+  hawksift`), as a Docker image at `ghcr.io/juaanmgg/hawksift` and as a GitHub release
+  with this CHANGELOG's section. The package now carries its description, README, license,
+  classifiers and links for PyPI, and CI checks that it builds (`twine check --strict`).
 - `scripts/e2e_wsl.ps1`: the E2E test with a real UFW on Windows, in a disposable WSL2
   distro (`hawksift-e2e`), with the same cases as `scripts/e2e_vm.sh`.
 
