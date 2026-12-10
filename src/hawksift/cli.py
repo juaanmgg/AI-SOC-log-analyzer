@@ -89,6 +89,37 @@ def _add_llm_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _severity(value: str) -> str:
+    try:
+        SeverityEnum.parse(value)
+    except ValueError:
+        choices = ", ".join(severity.value for severity in SeverityEnum)
+        raise argparse.ArgumentTypeError(f"invalid severity {value!r} (use: {choices})") from None
+    return value
+
+
+def _add_min_severity_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--min-severity",
+        type=_severity,
+        default=SeverityEnum.MEDIUM.value,
+        metavar="{" + ",".join(severity.value for severity in SeverityEnum) + "}",
+        help="minimum severity to block (default: Medium)",
+    )
+
+
+def resolve_min_severity(value: str) -> SeverityEnum:
+    """Parses ``--min-severity`` and warns if it uses a Spanish value from 0.3.0."""
+    severity = SeverityEnum.parse(value)
+    if SeverityEnum.is_legacy(value):
+        LOGGER.warning(
+            "--min-severity %s is deprecated and will stop working in 0.5: use %s",
+            value,
+            severity.value,
+        )
+    return severity
+
+
 def _credentials(args: argparse.Namespace) -> Credentials:
     return Credentials(
         groq_key=args.groq_key,
@@ -168,13 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="seconds before resending an IP already analyzed (default: --window-seconds)",
     )
     _add_long_term_options(parser)
-    parser.add_argument(
-        "--min-severity",
-        choices=[severity.value for severity in SeverityEnum],
-        default=SeverityEnum.MEDIA.value,
-        help="minimum severity to block: Baja (low), Media (medium), Alta (high) or "
-        "Crítica (critical) (default: Media)",
-    )
+    _add_min_severity_option(parser)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--auto-block", action="store_true")
     mode.add_argument("--dry-run", action="store_true")
@@ -275,11 +300,7 @@ def build_evaluate_parser() -> argparse.ArgumentParser:
     parser.add_argument("--window-seconds", type=_positive_integer, default=60)
     parser.add_argument("--cooldown-seconds", type=_positive_integer, default=None)
     _add_long_term_options(parser)
-    parser.add_argument(
-        "--min-severity",
-        choices=[severity.value for severity in SeverityEnum],
-        default=SeverityEnum.MEDIA.value,
-    )
+    _add_min_severity_option(parser)
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument(
         "--baseline", help="fails (exit code 1) if any figure is worse than in this JSON"
@@ -306,7 +327,7 @@ def evaluate_main(argv: list[str]) -> int:
         long_window_seconds=args.long_window_hours * 3600,
         slow_threshold=args.slow_threshold,
         campaign_min_ips=args.campaign_min_ips,
-        min_severity=SeverityEnum(args.min_severity),
+        min_severity=resolve_min_severity(args.min_severity),
     )
     results = []
     for spec in specs:
@@ -372,7 +393,7 @@ def watch_main(argv: list[str]) -> int:
         args.ban_time,
         auto_block=args.auto_block,
         dry_run=args.dry_run,
-        min_severity=SeverityEnum(args.min_severity),
+        min_severity=resolve_min_severity(args.min_severity),
     )
     selector = CandidateSelector(
         database, args.threshold, resolve_cooldown(args), whitelist=whitelist

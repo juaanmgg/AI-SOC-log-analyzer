@@ -33,7 +33,7 @@ class SOCAnalyzer:
         ban_time_hours: int,
         auto_block: bool = False,
         dry_run: bool = False,
-        min_severity: SeverityEnum = SeverityEnum.MEDIA,
+        min_severity: SeverityEnum = SeverityEnum.MEDIUM,
     ) -> None:
         self.detector = detector
         self.fallback = fallback
@@ -90,55 +90,55 @@ class SOCAnalyzer:
         """
         actions: list[str] = []
         evidence_ips = self._evidence_ips(raw_logs)
-        for threat in self.analyze(raw_logs, context).amenazas:
+        for threat in self.analyze(raw_logs, context).threats:
             address = normalize_ip(threat.ip)
             if address is None or address not in evidence_ips:
                 actions.append(f"Discarded (not in the evidence): {threat.ip}")
                 LOGGER.warning(
                     "IP proposed by the analyzer discarded: it is not in the evidence",
-                    extra={"ip": str(threat.ip), "tipo": threat.tipo},
+                    extra={"ip": str(threat.ip), "type": threat.type},
                 )
                 continue
             ip = str(address)
             if ip in self.whitelist:
                 actions.append(f"Ignored (whitelist): {ip}")
                 continue
-            if threat.severidad.rank < self.min_severity.rank:
+            if threat.severity.rank < self.min_severity.rank:
                 actions.append(
-                    f"Ignored (severity {threat.severidad.value} < minimum "
+                    f"Ignored (severity {threat.severity.value} < minimum "
                     f"{self.min_severity.value}): {ip}"
                 )
                 LOGGER.info(
                     "Threat below the minimum severity",
                     extra={
                         "ip": ip,
-                        "severity": threat.severidad.value,
+                        "severity": threat.severity.value,
                         "min_severity": self.min_severity.value,
                     },
                 )
                 continue
             if self.dry_run or not self.auto_block:
-                actions.append(f"Simulated: {ip} - {threat.tipo}")
-                LOGGER.info("Simulated action", extra={"ip": ip, "tipo": threat.tipo})
+                actions.append(f"Simulated: {ip} - {threat.type}")
+                LOGGER.info("Simulated action", extra={"ip": ip, "type": threat.type})
                 continue
 
             country = self.geoip.get_country(ip)
             if not self.firewall.block_ip(ip):
                 actions.append(f"Firewall error: {ip}")
                 continue
-            self.database.registrar_amenaza(
+            self.database.record_threat(
                 ip,
                 country,
-                threat.tipo,
-                threat.severidad.value,
+                threat.type,
+                threat.severity.value,
                 self.ban_time_hours,
             )
-            actions.append(f"Blocked: {ip} ({country}) - {threat.tipo}")
+            actions.append(f"Blocked: {ip} ({country}) - {threat.type}")
             LOGGER.info(
                 "IP blocked",
-                extra={"ip": ip, "country": country, "severity": threat.severidad.value},
+                extra={"ip": ip, "country": country, "severity": threat.severity.value},
             )
-        return {"acciones_ejecutadas": actions}
+        return {"actions": actions}
 
 
 AnalyzerService = SOCAnalyzer

@@ -26,15 +26,13 @@ class HeuristicFallbackAnalyzer:
             web_count = sum(bool(self._web_signature.search(line)) for line in lines)
             if ssh_count:
                 severity = (
-                    SeverityEnum.ALTA if ssh_count >= self.ssh_threshold else SeverityEnum.MEDIA
+                    SeverityEnum.HIGH if ssh_count >= self.ssh_threshold else SeverityEnum.MEDIUM
                 )
                 try:
                     parsed_ip = ipaddress.ip_address(ip)
                 except ValueError:
                     continue
-                threats.append(
-                    ThreatItem(ip=parsed_ip, tipo="Fuerza Bruta SSH", severidad=severity)
-                )
+                threats.append(ThreatItem(ip=parsed_ip, type="SSH Brute Force", severity=severity))
             elif web_count:
                 try:
                     parsed_ip = ipaddress.ip_address(ip)
@@ -43,8 +41,8 @@ class HeuristicFallbackAnalyzer:
                 threats.append(
                     ThreatItem(
                         ip=parsed_ip,
-                        tipo="Web Scanner / Probing",
-                        severidad=SeverityEnum.MEDIA,
+                        type="Web Scanner / Probing",
+                        severity=SeverityEnum.MEDIUM,
                     )
                 )
-        return ThreatReport(amenazas=threats)
+        return ThreatReport(threats=threats)
