@@ -19,7 +19,7 @@ from typing import Any
 
 from hawksift.adapters.database import DatabaseManager
 from hawksift.adapters.firewall.base import FirewallAdapter
-from hawksift.adapters.geo import GeoIPProvider
+from hawksift.adapters.geo import UNKNOWN_COUNTRY, GeoIPProvider
 from hawksift.bench.generator import Dataset, Label, LogEvent, Source
 from hawksift.domain.models import SeverityEnum, ThreatReport
 from hawksift.domain.ports import ThreatDetector
@@ -127,7 +127,7 @@ class OfflineGeoIP(GeoIPProvider):
     """GeoIP that never goes to the network: the evaluation sends no data out."""
 
     def get_country(self, ip: str) -> str:
-        return "Desconocido"  # same "unknown" value as HTTPXGeoIPAdapter
+        return UNKNOWN_COUNTRY
 
 
 class CountingDetector:
@@ -162,7 +162,7 @@ class ReplaySettings:
     long_window_seconds: float = 6 * 3600.0
     slow_threshold: int = 10
     campaign_min_ips: int = 10
-    min_severity: SeverityEnum = SeverityEnum.MEDIA
+    min_severity: SeverityEnum = SeverityEnum.MEDIUM
     whitelist: tuple[str, ...] = ()
 
 
