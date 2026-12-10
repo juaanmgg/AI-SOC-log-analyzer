@@ -198,9 +198,7 @@ You don't need a powerful machine. Tiers by hardware, with the
 
 With `phi4-mini` on CPU (i7-13700H, no GPU) each answer takes about 7 s; on a VPS with
 2 vCPUs it will be quite a bit slower, but the analysis does not block monitoring.
-`qwen3:8b` reasons before answering and takes about 15 s per call even on an RTX 4070. If
-you would rather never block someone legitimate even if some attacks slip through,
-`ollama:llama3.2:3b` (~2.6 GB) gave no false positives, with 91 % recall.
+`qwen3:8b` reasons before answering and takes about 15 s per call even on an RTX 4070.
 
 Every provider except `groq` uses the same adapter: `POST /chat/completions` with a JSON
 schema `response_format`, and the response is validated with Pydantic. If the URL is not on
@@ -323,18 +321,22 @@ With a local LLM on the same dataset:
 | `ollama:qwen3:4b-instruct` (0.4, RTX 4070) | 95.5 % | 91.3 % | 93.3 % | 2 | 31 | 6 |
 | `ollama:qwen3:8b` (0.4, RTX 4070, Spanish prompt) | 97.9 % | 100 % | 98.9 % | 1 | 31 | 0 |
 | `ollama:qwen3:8b` (0.4, RTX 4070, English prompt) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 0 |
+| `ollama:phi4-mini` (0.4, RTX 4070, English prompt) | 95.8 % | 100 % | 97.9 % | 2 | 31 | 0 |
 | `ollama:phi4-mini` (0.4, RTX 4070) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 0 |
 | `ollama:phi4-mini` (0.4, CPU only) | 95.8 % | 100 % | 97.9 % | 2 | 31 | 0 |
 | `ollama:qwen3.5:4b` (0.4, RTX 4070) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 1 |
 | `ollama:gemma3:4b` (0.4, RTX 4070) | 95.7 % | 97.8 % | 96.8 % | 2 | 30 | 0 |
 | `ollama:llama3.2:3b` (0.4, RTX 4070) | 100 % | 91.3 % | 95.5 % | 0 | 32 | 0 |
+| `ollama:llama3.2:3b` (0.4, RTX 4070, English prompt) | 94.1 % | 69.6 % | 80.0 % | 2 | 32 | 0 |
 | `ollama:gemma3:1b` (0.4, RTX 4070) | 94.6 % | 76.1 % | 84.3 % | 2 | 31 | 0 |
 | `ollama:qwen2.5:3b` (0.4, RTX 4070) | 100 % | 13.0 % | 23.1 % | 0 | 34 | 0 |
 
-Every row except the last `qwen3:8b` one was measured with the Spanish system prompt
-used before the data contract moved to English. With the English prompt, `qwen3:8b` keeps
-100 % recall and no failures, and flags one more legitimate IP (both users who get their
-password wrong).
+Rows marked "English prompt" were measured after the data contract moved to English; the
+rest used the earlier Spanish system prompt. With the English prompt, `qwen3:8b` keeps
+100 % recall and no failures and flags one more legitimate IP (both users who get their
+password wrong); `phi4-mini` gives exactly the same figures as before. `llama3.2:3b` gets
+clearly worse (recall 91.3 % → 69.6 %: it misses 12 campaign IPs and both web scans), so
+it is no longer a recommended option.
 
 In 0.3 the LLM removed the false positives but did not see the slow or distributed
 attacks, because they never reached it. In 0.4 they do, with a context note that lets it
