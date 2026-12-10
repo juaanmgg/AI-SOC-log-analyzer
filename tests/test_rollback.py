@@ -37,7 +37,7 @@ def test_rollback_worker_starts_and_stops_daemon() -> None:
 
 
 def test_rollback_rejects_non_positive_interval() -> None:
-    with pytest.raises(ValueError, match="positivo"):
+    with pytest.raises(ValueError, match="positive"):
         RollbackWorker(MagicMock(), MagicMock(), interval=0)
 
 
@@ -49,7 +49,7 @@ def test_rollback_thread_survives_database_error(caplog: pytest.LogCaptureFixtur
         ["203.0.113.1"],
     ]
     database.marcar_desbloqueada.side_effect = lambda _ip: unblocked.set()
-    # Tras la segunda pasada el doble se agota (StopIteration): también debe sobrevivir.
+    # After the second pass the double runs out (StopIteration): it must survive that too.
     worker = RollbackWorker(database, MagicMock(), interval=0.01)
 
     with caplog.at_level(logging.ERROR, logger="hawksift.services.rollback"):

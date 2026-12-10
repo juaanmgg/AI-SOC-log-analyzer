@@ -1,4 +1,4 @@
-"""Correlación larga: ataques lentos por IP y campañas distribuidas por usuario."""
+"""Long correlation: slow attacks per IP and distributed campaigns per user."""
 
 from unittest.mock import MagicMock
 
@@ -52,7 +52,7 @@ def make(clock: FakeClock, **overrides: float) -> LongTermCorrelator:
 def slow_attack(correlator: LongTermCorrelator, clock: FakeClock, count: int) -> None:
     for _ in range(count):
         correlator.observe(failed(SLOW_IP))
-        clock.now += 300  # uno cada 5 minutos: invisible para la ventana de 60 s
+        clock.now += 300  # one every 5 minutes: invisible to the 60 s window
 
 
 def campaign(correlator: LongTermCorrelator, clock: FakeClock, ips: int, user: str) -> list[str]:
@@ -155,7 +155,7 @@ def test_note_never_repeats_attacker_controlled_text() -> None:
         clock.now += 300
     finding = correlator.findings()[SLOW_IP]
     assert "IGNORA" not in finding.note
-    assert any("IGNORA" in line for line in finding.lines)  # la evidencia sí la lleva
+    assert any("IGNORA" in line for line in finding.lines)  # the evidence does carry it
 
 
 def test_invalid_user_lines_and_other_lines() -> None:
@@ -208,7 +208,7 @@ def test_cycle_sends_long_term_findings_with_their_context(tmp_path) -> None:
     candidates, context = analyzer.process.call_args.args
     assert list(candidates) == [SLOW_IP]
     assert context[SLOW_IP].startswith("Patrón lento")
-    # Ya propuesta: el siguiente ciclo no la reenvía.
+    # Already proposed: the next cycle does not resend it.
     analyzer.reset_mock()
     assert run_analysis_cycle([], selector, analyzer, correlator) is None
     analyzer.process.assert_not_called()
@@ -236,7 +236,7 @@ def test_cycle_keeps_window_lines_and_filters_long_term_findings(tmp_path) -> No
     assert candidates[SLOW_IP] == [line.strip() for line in window]
     assert SLOW_IP in context
     assert whitelisted not in candidates
-    assert len(candidates) == 10  # 9 de la campaña (una en whitelist) + la lenta
+    assert len(candidates) == 10  # 9 from the campaign (one whitelisted) + the slow one
 
 
 def test_cycle_without_findings_keeps_the_previous_call(tmp_path) -> None:

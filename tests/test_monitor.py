@@ -1,4 +1,4 @@
-"""Ventana deslizante: el análisis periódico ocurre aunque no lleguen líneas nuevas."""
+"""Sliding window: the periodic analysis happens even when no new lines arrive."""
 
 import logging
 from unittest.mock import MagicMock, patch
@@ -20,7 +20,7 @@ class FakeClock:
 
 
 def test_burst_followed_by_silence_is_analyzed_on_idle_tick() -> None:
-    """Regresión E2E: 5 líneas de golpe y luego silencio no se analizaban nunca."""
+    """E2E regression: 5 lines at once followed by silence were never analyzed."""
     clock = FakeClock()
     cycle = MagicMock()
     monitor = WindowMonitor(cycle, window_seconds=60, interval=10, clock=clock)
@@ -28,10 +28,10 @@ def test_burst_followed_by_silence_is_analyzed_on_idle_tick() -> None:
     clock.now = 3
     for line in ATTACK:
         monitor.add_line(line)
-    cycle.assert_not_called()  # aún no han pasado 10 s desde el arranque
+    cycle.assert_not_called()  # 10 s have not passed since startup yet
 
     clock.now = 13
-    monitor.tick()  # sin líneas nuevas: lo llama el tailer al quedar inactivo
+    monitor.tick()  # no new lines: the tailer calls it when it goes idle
 
     cycle.assert_called_once()
     assert list(cycle.call_args.args[0]) == ATTACK
@@ -44,12 +44,12 @@ def test_tick_respects_interval_and_skips_empty_window() -> None:
 
     clock.now = 10
     monitor.tick()
-    cycle.assert_not_called()  # ventana vacía
+    cycle.assert_not_called()  # empty window
 
     monitor.add_line(ATTACK[0])
     clock.now = 15
     monitor.tick()
-    cycle.assert_not_called()  # el intervalo cuenta desde la última comprobación
+    cycle.assert_not_called()  # the interval counts from the last check
     clock.now = 20
     monitor.tick()
     cycle.assert_called_once()
@@ -121,7 +121,7 @@ def test_shutdown_inside_cycle_stops_the_monitor(stop: type[BaseException]) -> N
 
 
 def test_slow_failed_cycle_waits_full_interval_before_retrying() -> None:
-    """Un ciclo que tarda más que el intervalo y falla no debe repetirse sin pausa."""
+    """A cycle that takes longer than the interval and fails must not repeat without a pause."""
     clock = FakeClock()
 
     def slow_failure(_lines: object) -> None:
@@ -133,7 +133,7 @@ def test_slow_failed_cycle_waits_full_interval_before_retrying() -> None:
     monitor.add_line(ATTACK[0])
 
     clock.now = 10
-    monitor.tick()  # falla en t=25
+    monitor.tick()  # fails at t=25
     monitor.tick()
     clock.now = 34
     monitor.tick()
@@ -145,7 +145,7 @@ def test_slow_failed_cycle_waits_full_interval_before_retrying() -> None:
 
 
 def test_short_window_is_still_analyzed() -> None:
-    """Regresión: con --window-seconds < 10 las líneas caducaban antes de analizarse."""
+    """Regression: with --window-seconds < 10 the lines expired before being analyzed."""
     clock = FakeClock()
     cycle = MagicMock()
     monitor = WindowMonitor(cycle, window_seconds=5, clock=clock)
@@ -153,8 +153,8 @@ def test_short_window_is_still_analyzed() -> None:
     clock.now = 1
     for line in ATTACK:
         monitor.add_line(line)
-    # Ticks de inactividad cada 3 s; con el intervalo fijo de 10 s las líneas ya
-    # habían salido de la ventana de 5 s cuando tocaba analizar.
+    # Idle ticks every 3 s; with the fixed 10 s interval the lines had already left the
+    # 5 s window when the analysis was due.
     for now in (4, 7, 10, 13):
         clock.now = now
         monitor.tick()

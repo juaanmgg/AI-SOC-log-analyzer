@@ -99,16 +99,16 @@ def test_database_wal_allows_concurrent_writes(tmp_path) -> None:
 
 
 def test_fallback_failure_does_not_carry_the_llm_error() -> None:
-    """El error del LLM puede contener la clave: no debe acabar en el traceback registrado."""
+    """The LLM error may contain the key: it must not end up in the logged traceback."""
     detector = MagicMock()
     detector.analyze.side_effect = RuntimeError("Illegal header value b'Bearer secreto'")
     fallback = MagicMock()
-    fallback.analyze.side_effect = ValueError("fallo del fallback")
+    fallback.analyze.side_effect = ValueError("fallback failure")
     analyzer = SOCAnalyzer(
         detector, fallback, LogSanitizer(), MagicMock(), MagicMock(), MagicMock(), set(), 1
     )
 
-    with pytest.raises(ValueError, match="fallo del fallback") as caught:
+    with pytest.raises(ValueError, match="fallback failure") as caught:
         analyzer.process({"203.0.113.5": ["Failed password from 203.0.113.5"]})
 
     assert caught.value.__context__ is None

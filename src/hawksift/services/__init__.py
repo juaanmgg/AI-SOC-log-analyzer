@@ -1,4 +1,4 @@
-"""Casos de uso y orquestación del analizador."""
+"""Use cases and orchestration of the analyzer."""
 
 from hawksift.services.analyzer import AnalyzerService, SOCAnalyzer
 from hawksift.services.candidates import CandidateSelector

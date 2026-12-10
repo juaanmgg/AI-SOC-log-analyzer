@@ -1,4 +1,4 @@
-"""Proveedores de LLM: adaptador compatible con OpenAI, --llm y comparativa en evaluate."""
+"""LLM providers: OpenAI-compatible adapter, --llm and comparison in evaluate."""
 
 import argparse
 import json
@@ -78,12 +78,12 @@ def test_detector_sends_bearer_key_and_accepts_code_fences() -> None:
 
 @pytest.mark.parametrize(
     "payload",
-    [_completion("no es json"), _completion('{"amenazas": [{"ip": "x"}]}'), {"choices": []}],
+    [_completion("not json"), _completion('{"amenazas": [{"ip": "x"}]}'), {"choices": []}],
 )
 def test_detector_rejects_invalid_answers(payload: dict[str, object]) -> None:
     detector = _detector(lambda _: httpx.Response(200, json=payload))
 
-    with pytest.raises(RuntimeError, match="inválida"):
+    with pytest.raises(RuntimeError, match="Invalid"):
         detector.analyze("e")
 
 
@@ -114,7 +114,7 @@ def test_detector_retries_connection_errors_and_gives_up() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(1)
-        raise httpx.ConnectError("sin servidor", request=request)
+        raise httpx.ConnectError("no server", request=request)
 
     with pytest.raises(httpx.ConnectError):
         _detector(handler).analyze("e")
@@ -200,7 +200,7 @@ def test_build_detector_remote_url_warns(caplog: pytest.LogCaptureFixture) -> No
 
     assert isinstance(detector, OpenAICompatibleDetector)
     assert detector.base_url == "http://192.168.1.20:11434/v1"
-    assert "saldrá" in caplog.text
+    assert "will be sent to it" in caplog.text
     detector.close()
 
 
@@ -262,8 +262,8 @@ def test_evaluate_compares_several_analyzers(capsys: pytest.CaptureFixture[str])
 
     output = capsys.readouterr().out
     assert code == 0
-    assert "Comparativa" in output
-    assert "«ollama:m»" in output
+    assert "Comparison" in output
+    assert '"ollama:m"' in output
     fake.close.assert_called_once_with()
 
 
@@ -278,7 +278,7 @@ def test_evaluate_json_lists_every_analyzer(capsys: pytest.CaptureFixture[str]) 
 
 
 def test_evaluate_baseline_needs_a_single_analyzer() -> None:
-    with pytest.raises(SystemExit, match="un solo --llm"):
+    with pytest.raises(SystemExit, match="a single --llm"):
         cli.main(["evaluate", "--llm", "heuristic", "--llm", "groq", "--baseline", "b.json"])
 
 
@@ -287,5 +287,5 @@ def test_format_comparison() -> None:
 
     table = format_comparison([score(labels, {"192.0.2.1"}, "a"), score(labels, set(), "b")])
 
-    assert "Comparativa" in table
+    assert "Comparison" in table
     assert "100.0%" in table and "0.0%" in table

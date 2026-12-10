@@ -1,4 +1,4 @@
-"""Recolección de líneas sospechosas agrupadas por IP origen."""
+"""Collection of suspicious lines grouped by source IP."""
 
 import re
 from collections import defaultdict
@@ -6,9 +6,9 @@ from collections.abc import Iterable
 
 from hawksift.services.whitelist import normalize_ip
 
-# 403/404 solo cuentan como texto de error o como código de estado que sigue a la
-# petición en un access log (``"GET /x HTTP/1.1" 404 196``); así un 200 cuyo cuerpo
-# mide 404 bytes (``"GET / HTTP/1.1" 200 404``) no se recolecta.
+# 403/404 only count as error text or as the status code that follows the request in
+# an access log (``"GET /x HTTP/1.1" 404 196``); that way a 200 whose body is 404
+# bytes long (``"GET / HTTP/1.1" 200 404``) is not collected.
 WEB_ERROR_PATTERN = r'403 forbidden|404 not found|"\s(?:403|404)\s'
 
 SUSPICIOUS_KEYWORDS = re.compile(
@@ -22,10 +22,10 @@ _IPV4_WITH_PORT = re.compile(r"^(?P<address>\d{1,3}(?:\.\d{1,3}){3}):\d+$")
 
 
 def parse_ip_token(token: str) -> str | None:
-    """Interpreta un token como IP (IPv4/IPv6) y la devuelve en forma canónica.
+    """Parses a token as an IP (IPv4/IPv6) and returns it in canonical form.
 
-    Admite ``clave=valor`` (p. ej. ``rhost=``), corchetes con o sin puerto,
-    ``IPv4:puerto``, puntuación final y el prefijo ``::ffff:`` de IPv4 mapeadas.
+    Accepts ``key=value`` (e.g. ``rhost=``), brackets with or without a port,
+    ``IPv4:port``, trailing punctuation and the ``::ffff:`` prefix of mapped IPv4.
     """
     value = token.rsplit("=", 1)[-1].lstrip(_LEADING_PUNCTUATION)
     stripped = value.rstrip(_TRAILING_PUNCTUATION)
@@ -59,15 +59,15 @@ def _last_ip_before(tokens: list[str], marker: str) -> str | None:
 
 
 def extract_source_ip(line: str) -> str | None:
-    """Extrae la IP origen de una línea de log, validada con ``ipaddress``.
+    """Extracts the source IP of a log line, validated with ``ipaddress``.
 
-    Prioridad:
-    1. El primer campo, si es una IP (access logs de Apache/Nginx).
-    2. La IP tras el *último* ``from`` (SSH). Se toma el último porque sshd escribe
-       la IP real al final y lo anterior (p. ej. el nombre de usuario) lo controla
-       el atacante.
-    3. La IP justo antes del último ``port`` (``... user X 203.0.113.5 port 22``).
-    4. El primer token que sea una IP válida.
+    Priority:
+    1. The first field, if it is an IP (Apache/Nginx access logs).
+    2. The IP after the *last* ``from`` (SSH). The last one is used because sshd
+       writes the real IP at the end and what comes before (e.g. the user name) is
+       controlled by the attacker.
+    3. The IP right before the last ``port`` (``... user X 203.0.113.5 port 22``).
+    4. The first token that is a valid IP.
     """
     tokens = line.split()
     if not tokens:
@@ -86,7 +86,7 @@ def extract_source_ip(line: str) -> str | None:
 
 
 def collect_suspicious_logs(lines: Iterable[str]) -> dict[str, list[str]]:
-    """Agrupa por IP origen las líneas que contienen palabras clave sospechosas."""
+    """Groups by source IP the lines that contain suspicious keywords."""
     grouped: dict[str, list[str]] = defaultdict(list)
     for line in lines:
         if not SUSPICIOUS_KEYWORDS.search(line):

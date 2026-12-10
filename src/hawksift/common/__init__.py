@@ -1,1 +1,1 @@
-"""Utilidades transversales del sistema."""
+"""Cross-cutting utilities."""

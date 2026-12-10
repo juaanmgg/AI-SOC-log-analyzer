@@ -1,4 +1,4 @@
-"""Modelos y contratos del dominio."""
+"""Domain models and contracts."""
 
 from hawksift.domain.models import DatabaseRecord, SeverityEnum, ThreatItem, ThreatReport
 from hawksift.domain.ports import ThreatDetector

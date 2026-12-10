@@ -5,11 +5,11 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Ejecutar con --cap-drop=ALL --cap-add=NET_ADMIN para aplicar mínimo privilegio.
-# Instalar UFW para el firewall de Linux
+# Run with --cap-drop=ALL --cap-add=NET_ADMIN for least privilege.
+# Install UFW for the Linux firewall
 RUN apt-get update && apt-get install -y ufw iproute2 && rm -rf /var/lib/apt/lists/*
 
-# El proyecto usa layout src/: se instala como paquete para que hawksift sea importable.
+# The project uses a src/ layout: install it as a package so hawksift is importable.
 COPY pyproject.toml ./
 COPY src ./src
 RUN pip install --no-cache-dir .

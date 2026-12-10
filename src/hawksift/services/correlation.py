@@ -1,13 +1,15 @@
-"""Correlación a largo plazo: ataques lentos por IP y campañas distribuidas.
+"""Long-term correlation: slow attacks per IP and distributed campaigns.
 
-La ventana deslizante solo ve unos segundos: una IP que prueba una contraseña cada pocos
-minutos, o cuarenta IPs que prueban una o dos cada una, nunca llegan al umbral. Este
-servicio observa todas las líneas durante una ventana larga y propone esas IPs al
-analizador, con una nota de contexto hecha solo de recuentos (nada que controle el
-atacante, como el nombre de usuario).
+The sliding window only sees a few seconds: an IP that tries one password every few
+minutes, or forty IPs that try one or two each, never reach the threshold. This service
+watches every line over a long window and proposes those IPs to the analyzer, with a
+context note made only of counts (nothing the attacker controls, such as the user name).
 
-Todo se guarda en memoria con límites de tamaño: si HawkSift se reinicia, las cuentas
-empiezan de cero (decisión de la v0.4, ver ``docs/decisions.md``).
+Everything is kept in memory with size limits: if HawkSift restarts, the counts start
+from zero (v0.4 decision, see ``docs/decisions.md``).
+
+The notes are part of what the LLM reads, so like the system prompt they stay in Spanish
+until the planned contract migration.
 """
 
 import logging
@@ -31,7 +33,7 @@ _SSH_FAILURE = re.compile(
 )
 _SSH_SUCCESS = re.compile(r"Accepted \S+ for \S+ from ")
 
-# Límites de memoria: un servidor expuesto ve miles de IPs al día.
+# Memory limits: an exposed server sees thousands of IPs a day.
 MAX_TRACKED_IPS = 50_000
 MAX_SAMPLES_PER_IP = 20
 MAX_USERS_PER_IP = 32
@@ -40,7 +42,7 @@ MAX_FAILURES_PER_IP = 1_000
 
 @dataclass(frozen=True)
 class LongTermFinding:
-    """IP propuesta por la correlación larga, con muestras y una nota de contexto."""
+    """IP proposed by the long correlation, with samples and a context note."""
 
     lines: list[str]
     note: str
@@ -54,7 +56,7 @@ class _IpState:
 
 
 def _parse_failure(line: str) -> str | None:
-    """Usuario de un fallo de autenticación SSH, o ``None`` si la línea no lo es."""
+    """User of an SSH authentication failure, or ``None`` if the line is not one."""
     match = _SSH_FAILURE.search(line)
     if match is None:
         return None
@@ -66,16 +68,16 @@ def _hours(seconds: float) -> str:
 
 
 class LongTermCorrelator:
-    """Cuenta fallos SSH por IP y por usuario objetivo durante ``long_window_seconds``.
+    """Counts SSH failures per IP and per target user over ``long_window_seconds``.
 
-    - **Ataque lento:** una IP con ``slow_threshold`` fallos o más dentro de la ventana.
-    - **Campaña distribuida:** un usuario contra el que fallan ``campaign_min_ips`` IPs
-      distintas o más; todas esas IPs son candidatas. Se excluyen las que han entrado
-      con éxito en la ventana (un administrador que se equivoca una vez) y las que
-      empezaron a fallar hace menos de ``grace_seconds``, para dar tiempo a que llegue
-      su login correcto.
+    - **Slow attack:** an IP with ``slow_threshold`` or more failures within the window.
+    - **Distributed campaign:** a user that ``campaign_min_ips`` or more distinct IPs fail
+      against; all those IPs are candidates. Excluded are those that logged in
+      successfully within the window (an administrator who mistypes once) and those that
+      started failing less than ``grace_seconds`` ago, to give their successful login
+      time to arrive.
 
-    Una IP propuesta no se vuelve a proponer hasta pasada la ventana larga.
+    A proposed IP is not proposed again until the long window has passed.
     """
 
     def __init__(
@@ -88,11 +90,11 @@ class LongTermCorrelator:
         max_ips: int = MAX_TRACKED_IPS,
     ) -> None:
         if long_window_seconds <= 0:
-            raise ValueError("long_window_seconds debe ser positivo")
+            raise ValueError("long_window_seconds must be positive")
         if slow_threshold <= 0 or campaign_min_ips <= 0 or max_ips <= 0:
-            raise ValueError("slow_threshold, campaign_min_ips y max_ips deben ser positivos")
+            raise ValueError("slow_threshold, campaign_min_ips and max_ips must be positive")
         if grace_seconds < 0:
-            raise ValueError("grace_seconds no puede ser negativo")
+            raise ValueError("grace_seconds cannot be negative")
         self.long_window_seconds = long_window_seconds
         self.slow_threshold = slow_threshold
         self.campaign_min_ips = campaign_min_ips
@@ -104,7 +106,7 @@ class LongTermCorrelator:
         self._reported: dict[str, float] = {}
 
     def observe(self, line: str) -> None:
-        """Registra una línea del log (todas, no solo las sospechosas)."""
+        """Records a log line (every line, not only the suspicious ones)."""
         if _SSH_SUCCESS.search(line):
             ip = extract_source_ip(line)
             if ip is not None:
@@ -148,7 +150,7 @@ class LongTermCorrelator:
             del self._reported[ip]
 
     def _campaign_users(self) -> dict[str, int]:
-        """Usuarios atacados por al menos ``campaign_min_ips`` IPs sin login correcto."""
+        """Users attacked by at least ``campaign_min_ips`` IPs without a successful login."""
         ips_by_user: dict[str, set[str]] = {}
         for ip, state in self._states.items():
             if ip in self._successes:
@@ -160,7 +162,7 @@ class LongTermCorrelator:
         }
 
     def findings(self) -> dict[str, LongTermFinding]:
-        """IPs que la ventana corta no ve, aún no propuestas en esta ventana larga."""
+        """IPs the short window does not see, not yet proposed in this long window."""
         now = self._clock()
         self._prune(now)
         campaign = self._campaign_users()
@@ -195,7 +197,7 @@ class LongTermCorrelator:
         return found
 
     def mark_reported(self, ips: Iterable[str]) -> None:
-        """No vuelve a proponer estas IPs hasta pasada la ventana larga."""
+        """Does not propose these IPs again until the long window has passed."""
         now = self._clock()
         for ip in ips:
             self._reported[ip] = now

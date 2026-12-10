@@ -1,4 +1,4 @@
-"""Whitelist de IPs y rangos CIDR protegidos frente a bloqueos."""
+"""Whitelist of IPs and CIDR ranges protected from blocking."""
 
 import ipaddress
 import logging
@@ -14,7 +14,7 @@ DEFAULT_ENTRIES: tuple[str, ...] = ("127.0.0.0/8", "::1")
 
 
 def normalize_ip(value: object) -> IPAddress | None:
-    """Devuelve la IP canónica (IPv4 para ``::ffff:a.b.c.d``) o ``None`` si no es válida."""
+    """Returns the canonical IP (IPv4 for ``::ffff:a.b.c.d``) or ``None`` if invalid."""
     try:
         address = ipaddress.ip_address(str(value).strip())
     except ValueError:
@@ -25,7 +25,7 @@ def normalize_ip(value: object) -> IPAddress | None:
 
 
 class Whitelist:
-    """Conjunto de redes exentas; acepta IPs sueltas y rangos CIDR."""
+    """Set of exempt networks; accepts single IPs and CIDR ranges."""
 
     def __init__(self, entries: Iterable[str] = (), *, include_defaults: bool = True) -> None:
         self._networks: list[IPNetwork] = []
@@ -34,12 +34,10 @@ class Whitelist:
                 self.add(entry)
         for entry in entries:
             if not self.add(entry):
-                LOGGER.warning(
-                    "Entrada de whitelist inválida ignorada: %r", entry, extra={"entry": entry}
-                )
+                LOGGER.warning("Invalid whitelist entry ignored: %r", entry, extra={"entry": entry})
 
     def add(self, entry: str) -> bool:
-        """Añade una IP o red; devuelve ``False`` si la entrada no es válida."""
+        """Adds an IP or network; returns ``False`` if the entry is invalid."""
         try:
             network = ipaddress.ip_network(entry.strip(), strict=False)
         except ValueError:
@@ -57,7 +55,7 @@ class Whitelist:
 
     @classmethod
     def from_file(cls, path: str | Path) -> "Whitelist":
-        """Carga una entrada por línea; ignora vacías y comentarios ``#``."""
+        """Loads one entry per line; ignores empty lines and ``#`` comments."""
         file_path = Path(path)
         entries: list[str] = []
         if file_path.exists():

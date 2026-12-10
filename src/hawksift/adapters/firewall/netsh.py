@@ -1,4 +1,4 @@
-"""Adaptador seguro para Windows netsh."""
+"""Safe adapter for Windows netsh."""
 
 import ipaddress
 import logging
@@ -10,7 +10,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class NetshAdapter(FirewallAdapter):
-    """Ejecuta reglas netsh sin pasar por una shell."""
+    """Runs netsh rules without going through a shell."""
 
     @staticmethod
     def _run(command: list[str]) -> bool:
@@ -23,7 +23,7 @@ class NetshAdapter(FirewallAdapter):
                 stderr=subprocess.DEVNULL,
             )
         except (OSError, subprocess.SubprocessError):
-            LOGGER.exception("No se pudo ejecutar el comando netsh")
+            LOGGER.exception("Could not run the netsh command")
             return False
         return True
 

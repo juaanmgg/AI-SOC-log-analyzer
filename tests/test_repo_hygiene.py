@@ -1,4 +1,4 @@
-"""Higiene del repositorio: artefactos locales ignorados y badge de CI real."""
+"""Repository hygiene: ignored local artifacts and the real CI badge."""
 
 import subprocess
 from pathlib import Path
@@ -32,7 +32,7 @@ def test_local_artifacts_are_git_ignored(path: str) -> None:
         check=False,
         shell=False,
     )
-    assert result.returncode == 0, f"{path} no está ignorado por .gitignore"
+    assert result.returncode == 0, f"{path} is not ignored by .gitignore"
 
 
 def test_example_whitelist_is_not_ignored() -> None:

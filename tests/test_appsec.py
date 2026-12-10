@@ -92,4 +92,4 @@ def test_analyzer_uses_heuristic_fallback_when_llm_fails(caplog) -> None:
 
     assert report.amenazas[0].tipo == "Fuerza Bruta SSH"
     assert report.amenazas[0].severidad is SeverityEnum.ALTA
-    assert "LLM inaccesible" in caplog.text
+    assert "LLM unreachable" in caplog.text

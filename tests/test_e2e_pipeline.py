@@ -50,7 +50,7 @@ def test_end_to_end_detection_persistence_and_rollback(tmp_path) -> None:
 
     result = analyzer.process({"203.0.113.50": log_path.read_text(encoding="utf-8").splitlines()})
 
-    assert result["acciones_ejecutadas"] == ["Bloqueada: 203.0.113.50 (ES) - Fuerza Bruta SSH"]
+    assert result["acciones_ejecutadas"] == ["Blocked: 203.0.113.50 (ES) - Fuerza Bruta SSH"]
     with database._connection() as connection:
         active = connection.execute(
             "SELECT activo FROM amenazas WHERE ip = ?", ("203.0.113.50",)
@@ -94,7 +94,7 @@ def test_analyzer_processes_firewall_failure_without_persisting() -> None:
 
     result = analyzer.process({"198.51.100.8": ["error"]})
 
-    assert result["acciones_ejecutadas"] == ["Error de firewall: 198.51.100.8"]
+    assert result["acciones_ejecutadas"] == ["Firewall error: 198.51.100.8"]
     database.registrar_amenaza.assert_not_called()
 
 
@@ -121,7 +121,7 @@ def test_dry_run_never_touches_firewall_database_or_geoip() -> None:
 
     result = analyzer.process({"198.51.100.9": ["Failed password from 198.51.100.9"]})
 
-    assert result["acciones_ejecutadas"] == ["Simulada: 198.51.100.9 - Scanner"]
+    assert result["acciones_ejecutadas"] == ["Simulated: 198.51.100.9 - Scanner"]
     firewall.block_ip.assert_not_called()
     database.registrar_amenaza.assert_not_called()
     geoip.get_country.assert_not_called()

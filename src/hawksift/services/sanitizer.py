@@ -1,4 +1,4 @@
-"""Sanitización y compactación de evidencia no confiable."""
+"""Sanitization and compaction of untrusted evidence."""
 
 import html
 import re
@@ -6,18 +6,18 @@ from collections.abc import Mapping
 
 
 class LogSanitizer:
-    """Neutraliza contenido de logs antes de entregarlo a un modelo."""
+    """Neutralizes log content before handing it to a model."""
 
     _ansi_escape = re.compile(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
     _variable_tokens = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b|\b\d+\b")
 
     def __init__(self, max_length: int = 300) -> None:
         if max_length <= 0:
-            raise ValueError("max_length debe ser positivo")
+            raise ValueError("max_length must be positive")
         self.max_length = max_length
 
     def sanitize_line(self, line: str) -> str:
-        """Elimina controles, escapes y exceso de longitud."""
+        """Removes control characters, escapes and excess length."""
         sanitized = self._ansi_escape.sub("", line)
         sanitized = "".join(
             character for character in sanitized if character in "\n\r\t" or character.isprintable()
@@ -25,7 +25,11 @@ class LogSanitizer:
         return sanitized[: self.max_length]
 
     def aggregate_logs(self, logs: list[str]) -> list[str]:
-        """Agrupa líneas iguales o con el mismo patrón variable."""
+        """Groups identical lines or lines with the same variable pattern.
+
+        The ``[Repetido Nx]`` prefix is part of the evidence sent to the LLM and stays in
+        Spanish until the prompt is migrated.
+        """
         grouped: dict[str, tuple[str, int]] = {}
         order: list[str] = []
         for raw_line in logs:
@@ -48,10 +52,10 @@ class LogSanitizer:
         logs_by_ip: dict[str, list[str]],
         context: Mapping[str, str] | None = None,
     ) -> str:
-        """Envuelve evidencia escapada en bloques XML delimitados.
+        """Wraps escaped evidence in delimited XML blocks.
 
-        ``context`` son notas que escribe HawkSift (solo recuentos), no el atacante: van
-        en un bloque ``<hawksift_context>`` aparte, delante de la evidencia de su IP.
+        ``context`` holds notes written by HawkSift (counts only), not by the attacker:
+        they go in a separate ``<hawksift_context>`` block, ahead of their IP's evidence.
         """
         context = context or {}
         blocks: list[str] = []

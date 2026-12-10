@@ -1,8 +1,8 @@
-"""Detector para cualquier servidor compatible con la API de chat de OpenAI.
+"""Detector for any server compatible with the OpenAI chat API.
 
-Ollama, LM Studio, vLLM, llama.cpp, OpenRouter y Groq exponen ``/v1/chat/completions``
-con ``response_format`` de tipo esquema JSON. Un solo adaptador, escrito con ``httpx``,
-sirve para todos: cada proveedor es solo una URL y, si la necesita, una clave.
+Ollama, LM Studio, vLLM, llama.cpp, OpenRouter and Groq expose ``/v1/chat/completions``
+with a JSON schema ``response_format``. A single adapter, written with ``httpx``, serves
+them all: each provider is just a URL and, if it needs one, a key.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from hawksift.domain.models import SeverityEnum, ThreatReport
 
 LOGGER = logging.getLogger(__name__)
 
-# Los modelos pequeños siguen mejor el esquema si además se lo describimos.
+# Small models follow the schema better if we also describe it to them. Like the system
+# prompt, it stays in Spanish until the planned contract migration.
 SCHEMA_HINT = """Responde solo con JSON de esta forma:
 {"amenazas": [{"ip": "<IP de la evidencia>", "tipo": "<tipo de ataque>",
 "severidad": "Baja|Media|Alta|Crítica"}]}
@@ -57,7 +58,7 @@ _TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
 
 @dataclass(frozen=True)
 class Provider:
-    """URL por defecto de un proveedor y la variable de entorno de su clave."""
+    """Default URL of a provider and the environment variable of its key."""
 
     base_url: str | None
     key_env: str | None
@@ -72,7 +73,7 @@ PROVIDERS: dict[str, Provider] = {
 
 
 def is_loopback_url(url: str) -> bool:
-    """Indica si la URL apunta a esta misma máquina (los logs no salen de ella)."""
+    """Tells whether the URL points to this same machine (logs do not leave it)."""
     host = urlparse(url).hostname or ""
     if host == "localhost":
         return True
@@ -91,7 +92,7 @@ def _is_transient(error: BaseException) -> bool:
 
 
 class OpenAICompatibleDetector:
-    """Clasifica evidencia con un servidor compatible con OpenAI y valida la respuesta."""
+    """Classifies evidence with an OpenAI-compatible server and validates the response."""
 
     def __init__(
         self,
@@ -102,11 +103,11 @@ class OpenAICompatibleDetector:
         client: httpx.Client | None = None,
     ) -> None:
         if not base_url.startswith(("http://", "https://")):
-            raise ValueError("base_url debe empezar por http:// o https://")
+            raise ValueError("base_url must start with http:// or https://")
         if not model:
-            raise ValueError("model es obligatorio")
+            raise ValueError("model is required")
         if timeout <= 0:
-            raise ValueError("timeout debe ser positivo")
+            raise ValueError("timeout must be positive")
         self.base_url = base_url.rstrip("/")
         self.model = model
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
@@ -135,7 +136,7 @@ class OpenAICompatibleDetector:
         reraise=True,
     )
     def analyze(self, evidence: str) -> ThreatReport:
-        """Envía la evidencia saneada y devuelve un ``ThreatReport`` validado."""
+        """Sends the sanitized evidence and returns a validated ``ThreatReport``."""
         response = self._client.post(
             f"{self.base_url}/chat/completions",
             json=self._payload(evidence),
@@ -148,8 +149,8 @@ class OpenAICompatibleDetector:
             fenced = _CODE_FENCE.match(text)
             return ThreatReport.model_validate_json(fenced["body"] if fenced else text)
         except (KeyError, IndexError, TypeError, ValueError, ValidationError) as error:
-            LOGGER.error("El LLM devolvió una estructura inválida", extra={"model": self.model})
-            raise RuntimeError("Respuesta estructurada inválida del LLM") from error
+            LOGGER.error("The LLM returned an invalid structure", extra={"model": self.model})
+            raise RuntimeError("Invalid structured response from the LLM") from error
 
     def close(self) -> None:
         self._client.close()

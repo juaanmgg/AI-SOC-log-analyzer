@@ -1,4 +1,4 @@
-"""Umbral mínimo de severidad para bloquear (--min-severity)."""
+"""Minimum severity threshold to block (--min-severity)."""
 
 import itertools
 from unittest.mock import MagicMock, patch
@@ -43,7 +43,7 @@ def _process(severity: SeverityEnum, **kwargs: object) -> tuple[dict[str, list[s
 
 def test_severity_rank_follows_enum_order_not_alphabetical() -> None:
     assert [severity.rank for severity in ORDER] == [0, 1, 2, 3]
-    # Comparar los valores como texto daría "Alta" < "Baja": no debe usarse.
+    # Comparing the values as text would give "Alta" < "Baja": it must not be used.
     assert SeverityEnum.ALTA.rank > SeverityEnum.BAJA.rank
 
 
@@ -56,7 +56,7 @@ def test_blocks_only_at_or_above_minimum(minimum: SeverityEnum, severity: Severi
     else:
         firewall.block_ip.assert_not_called()
         assert result["acciones_ejecutadas"] == [
-            f"Ignorada (severidad {severity.value} < mínimo {minimum.value}): {IP}"
+            f"Ignored (severity {severity.value} < minimum {minimum.value}): {IP}"
         ]
 
 
@@ -65,14 +65,14 @@ def test_default_minimum_is_media() -> None:
     _, medium_firewall = _process(SeverityEnum.MEDIA)
 
     low_firewall.block_ip.assert_not_called()
-    assert low["acciones_ejecutadas"] == [f"Ignorada (severidad Baja < mínimo Media): {IP}"]
+    assert low["acciones_ejecutadas"] == [f"Ignored (severity Baja < minimum Media): {IP}"]
     medium_firewall.block_ip.assert_called_once_with(IP)
 
 
 def test_below_minimum_is_not_reported_as_simulated() -> None:
     result, _ = _process(SeverityEnum.BAJA, dry_run=True)
 
-    assert result["acciones_ejecutadas"] == [f"Ignorada (severidad Baja < mínimo Media): {IP}"]
+    assert result["acciones_ejecutadas"] == [f"Ignored (severity Baja < minimum Media): {IP}"]
 
 
 def test_cli_min_severity_choices_and_default() -> None:

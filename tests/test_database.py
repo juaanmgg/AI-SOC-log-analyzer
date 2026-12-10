@@ -1,4 +1,4 @@
-"""Persistencia SQLite (migrado desde los tests de la fachada legacy)."""
+"""SQLite persistence (migrated from the legacy facade tests)."""
 
 import sqlite3
 

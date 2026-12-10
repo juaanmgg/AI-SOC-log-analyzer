@@ -1,4 +1,4 @@
-"""Adaptador seguro para UFW en Linux."""
+"""Safe adapter for UFW on Linux."""
 
 import ipaddress
 import logging
@@ -10,7 +10,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class UfwAdapter(FirewallAdapter):
-    """Ejecuta reglas UFW sin pasar por una shell."""
+    """Runs UFW rules without going through a shell."""
 
     @staticmethod
     def _run(command: list[str]) -> bool:
@@ -23,7 +23,7 @@ class UfwAdapter(FirewallAdapter):
                 stderr=subprocess.DEVNULL,
             )
         except (OSError, subprocess.SubprocessError):
-            LOGGER.exception("No se pudo ejecutar el comando UFW")
+            LOGGER.exception("Could not run the UFW command")
             return False
         return True
 
@@ -38,14 +38,14 @@ class UfwAdapter(FirewallAdapter):
     def block_ip(self, ip: str) -> bool:
         if not self._valid_ip(ip):
             return False
-        # ``prepend`` coloca la regla antes que cualquier ``allow`` existente (p. ej.
-        # ``allow 22/tcp``), que de otro modo la anularía. Funciona en IPv4 e IPv6,
-        # a diferencia de ``insert 1``, que falla con IPv6 si hay reglas IPv4 delante.
+        # ``prepend`` puts the rule ahead of any existing ``allow`` (e.g.
+        # ``allow 22/tcp``), which would otherwise override it. It works with IPv4 and
+        # IPv6, unlike ``insert 1``, which fails with IPv6 if IPv4 rules come first.
         return self._run(["ufw", "prepend", "deny", "from", ip, "to", "any"])
 
     def unblock_ip(self, ip: str) -> bool:
         if not self._valid_ip(ip):
             return False
-        # ``ufw delete`` localiza la regla por su especificación, no por su posición,
-        # así que elimina la misma regla creada con ``prepend``.
+        # ``ufw delete`` finds the rule by its specification, not its position, so it
+        # removes the same rule created with ``prepend``.
         return self._run(["ufw", "delete", "deny", "from", ip, "to", "any"])

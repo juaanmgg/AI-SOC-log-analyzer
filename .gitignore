@@ -12,15 +12,15 @@ dist/
 __pycache__/
 *.pyc
 
-# Datos locales y secretos
+# Local data and secrets
 threat_intel.db*
 data/
 whitelist.txt
 .env
 
-# Entornos virtuales
+# Virtual environments
 venv/
 .venv/
 
-# Banco de pruebas generado en local
+# Locally generated benchmark
 bench-data/

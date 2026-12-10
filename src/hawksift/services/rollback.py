@@ -1,4 +1,4 @@
-"""Worker de rollback de reglas expiradas."""
+"""Rollback worker for expired rules."""
 
 import logging
 from threading import Event, Thread, current_thread
@@ -10,7 +10,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class RollbackWorker:
-    """Desbloquea periódicamente IPs expiradas en un hilo daemon."""
+    """Periodically unblocks expired IPs in a daemon thread."""
 
     def __init__(
         self,
@@ -19,7 +19,7 @@ class RollbackWorker:
         interval: float = 60.0,
     ) -> None:
         if interval <= 0:
-            raise ValueError("interval debe ser positivo")
+            raise ValueError("interval must be positive")
         self.database = database
         self.firewall = firewall
         self.interval = interval
@@ -43,13 +43,13 @@ class RollbackWorker:
             try:
                 self._process_expired()
             except Exception:
-                LOGGER.exception("Fallo en el rollback; se reintentará en la próxima pasada")
+                LOGGER.exception("Rollback failed; it will be retried on the next pass")
             self._stop_event.wait(self.interval)
 
     def _process_expired(self) -> None:
         for ip in self.database.obtener_ips_expiradas():
             if self.firewall.unblock_ip(ip):
                 self.database.marcar_desbloqueada(ip)
-                LOGGER.info("IP desbloqueada tras expirar", extra={"ip": ip})
+                LOGGER.info("IP unblocked after expiring", extra={"ip": ip})
             else:
-                LOGGER.error("No se pudo desbloquear IP expirada", extra={"ip": ip})
+                LOGGER.error("Could not unblock expired IP", extra={"ip": ip})

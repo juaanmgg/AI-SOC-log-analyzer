@@ -1,4 +1,4 @@
-"""Evaluación del banco de pruebas: reproducción, métricas, baseline y subcomando."""
+"""Benchmark evaluation: replay, metrics, baseline and subcommand."""
 
 import ipaddress
 import json
@@ -66,7 +66,7 @@ def test_burst_followed_by_silence_is_detected_by_idle_ticks() -> None:
 
 
 def test_spread_out_attempts_are_caught_by_the_long_window_only() -> None:
-    """La ventana de 60 s no ve un intento cada 5 min; la correlación larga, a partir de 10."""
+    """The 60 s window does not see one attempt every 5 min; the long correlation does, from 10 on."""
     assert replay(_burst(ATTACKER, 9, gap=300), None).blocked == frozenset()
     assert replay(_burst(ATTACKER, 10, gap=300), None).blocked == frozenset({ATTACKER})
 
@@ -83,7 +83,8 @@ def test_detector_decides_and_is_called_once_per_cycle() -> None:
 
     outcome = replay(events, detector)
 
-    assert outcome.blocked == {ATTACKER}  # OTHER no se señala y 192.0.2.1 no está en la evidencia
+    # OTHER is not flagged and 192.0.2.1 is not in the evidence.
+    assert outcome.blocked == {ATTACKER}
     assert outcome.detector_calls == outcome.analysis_cycles >= 1
 
 
@@ -141,9 +142,9 @@ def test_report_shows_metrics_and_false_positives() -> None:
 
     report = format_report(score(labels, {"192.0.2.1", "192.0.2.3"}, "heuristic"))
 
-    assert "Precisión" in report
-    assert "Falsos positivos: 192.0.2.3" in report
-    assert "legítima" in report
+    assert "Precision" in report
+    assert "False positives: 192.0.2.3" in report
+    assert "legitimate" in report
 
 
 def _summary(**overrides: object) -> dict[str, object]:
@@ -175,18 +176,18 @@ def test_baseline_comparison() -> None:
         baseline,
     )
     assert len(regressions) == 5
-    assert any("ya no aparece" in item for item in regressions)
+    assert any("no longer in the dataset" in item for item in regressions)
     worse_benign = _summary(
         scenarios={
             "ataque": {"malicious": True, "flagged": 3},
             "normal": {"malicious": False, "flagged": 2},
         }
     )
-    assert compare_with_baseline(worse_benign, baseline) == ["escenario normal: 1 → 2 señaladas"]
+    assert compare_with_baseline(worse_benign, baseline) == ["scenario normal: 1 → 2 flagged"]
 
 
 def test_long_term_correlation_finds_slow_and_distributed_attacks() -> None:
-    """v0.4: la ventana de 60 s no los ve; la correlación larga sí, sin falsos positivos nuevos."""
+    """v0.4: the 60 s window does not see them; the long correlation does, with no new false positives."""
     dataset = generate_dataset(seed=42, hours=6)
     without = ReplaySettings(slow_threshold=10_000, campaign_min_ips=10_000)
 
@@ -209,7 +210,7 @@ def test_cli_evaluate_passes_long_term_settings(capsys: pytest.CaptureFixture[st
 
 
 def test_committed_baseline_matches_current_detection() -> None:
-    """Lo mismo que comprueba la CI: el baseline del repo refleja la detección actual."""
+    """The same thing CI checks: the repo baseline reflects the current detection."""
     baseline = json.loads((ROOT / "bench" / "baseline.json").read_text(encoding="utf-8"))
 
     result = evaluate(generate_dataset(seed=42, hours=6), None, "heuristic").to_dict()
@@ -231,7 +232,7 @@ def test_load_dataset_round_trip(tmp_path: Path) -> None:
 @pytest.mark.parametrize("source", ["auth", "access"])
 def test_load_dataset_reports_unparseable_lines(tmp_path: Path, source: str) -> None:
     write_dataset(generate_dataset(seed=1, hours=1), tmp_path)
-    (tmp_path / f"{source}.log").write_text("línea sin fecha\n", encoding="utf-8")
+    (tmp_path / f"{source}.log").write_text("line without a date\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match=rf"{source}\.log:1"):
         load_dataset(tmp_path)
@@ -251,7 +252,7 @@ def test_cli_evaluate_text_json_and_write_baseline(
     baseline = tmp_path / "baseline.json"
 
     assert cli.main(["evaluate", "--hours", "1", "--write-baseline", str(baseline)]) == 0
-    assert "Precisión" in capsys.readouterr().out
+    assert "Precision" in capsys.readouterr().out
     assert cli.main(["evaluate", "--hours", "1", "--json", "--baseline", str(baseline)]) == 0
     assert json.loads(capsys.readouterr().out) == json.loads(baseline.read_text("utf-8"))
 
@@ -268,12 +269,12 @@ def test_cli_evaluate_fails_on_regression(
     baseline.write_text(json.dumps(summary), encoding="utf-8")
 
     assert cli.main(["evaluate", "--dataset", str(data), "--baseline", str(baseline)]) == 1
-    assert "Regresión respecto al baseline" in capsys.readouterr().err
+    assert "Regression compared to the baseline" in capsys.readouterr().err
 
 
 def test_cli_evaluate_with_groq_requires_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    with pytest.raises(SystemExit, match="Falta GROQ_API_KEY"):
+    with pytest.raises(SystemExit, match="GROQ_API_KEY is missing"):
         cli.main(["evaluate", "--llm", "groq", "--groq-key", ""])
 
 
@@ -284,15 +285,15 @@ def test_cli_evaluate_with_groq_uses_the_detector(capsys: pytest.CaptureFixture[
 
     detector_class.assert_called_once_with("k")
     assert detector_class.return_value.analyze.called
-    assert "«groq»" in capsys.readouterr().out
+    assert '"groq"' in capsys.readouterr().out
 
 
 def test_llm_failures_are_counted_and_fall_back_to_heuristics() -> None:
-    """Con el LLM caído, la evaluación debe decirlo en vez de pasar por cifras del LLM."""
+    """With the LLM down, the evaluation must say so instead of passing for LLM figures."""
 
     class BrokenDetector:
         def analyze(self, evidence: str) -> ThreatReport:
-            raise ConnectionError("sin servidor")
+            raise ConnectionError("no server")
 
     events = sorted(_burst(ATTACKER, 5))
     labels = [Label(ATTACKER, "ataque", True, "SSH")]
@@ -302,6 +303,6 @@ def test_llm_failures_are_counted_and_fall_back_to_heuristics() -> None:
     result = evaluate(dataset, BrokenDetector(), "roto")
 
     assert result.detector_failures == result.detector_calls == 1
-    assert result.true_positives == 1  # decidió el heurístico
+    assert result.true_positives == 1  # the heuristic decided
     assert result.to_dict()["detector_failures"] == 1
-    assert "Fallos del LLM          1" in format_report(result)
+    assert "LLM failures            1" in format_report(result)

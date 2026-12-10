@@ -1,28 +1,28 @@
-# Instrucciones de ingeniería
+# Engineering instructions
 
-## Arquitectura
+## Architecture
 
-- Mantener la separación por capas: dominio sin infraestructura, adaptadores para
-  integraciones externas y servicios para la orquestación.
-- Las dependencias deben apuntar hacia el dominio; el dominio no importa SQLite,
-  subprocess, HTTP ni proveedores LLM.
-- El único punto de entrada es `python -m hawksift.cli`; no reintroducir fachadas
-  de compatibilidad fuera del paquete `hawksift`.
+- Keep the layered separation: domain without infrastructure, adapters for external
+  integrations and services for orchestration.
+- Dependencies must point towards the domain; the domain does not import SQLite,
+  subprocess, HTTP or LLM providers.
+- The only entry point is `python -m hawksift.cli`; do not reintroduce compatibility
+  facades outside the `hawksift` package.
 
-## Seguridad
+## Security
 
-- Validar todas las IP con `ipaddress` o Pydantic antes de ejecutar acciones.
-- Ejecutar comandos del sistema con listas de argumentos y `shell=False`; nunca
-  interpolar comandos en una shell.
-- No registrar secretos, claves API ni datos sensibles.
-- El bloqueo automático debe permanecer opt-in y los fallos de infraestructura
-  deben ser explícitos y registrarse.
+- Validate every IP with `ipaddress` or Pydantic before running actions.
+- Run system commands with argument lists and `shell=False`; never interpolate commands
+  into a shell.
+- Do not log secrets, API keys or sensitive data.
+- Automatic blocking must stay opt-in and infrastructure failures must be explicit and
+  logged.
 
-## Calidad y estilo
+## Quality and style
 
-- Usar Python 3.10+ con type hints y Pydantic para contratos externos.
-- Mantener Ruff y Mypy sin errores nuevos y añadir pruebas para cada comportamiento
-  nuevo.
-- Preferir funciones pequeñas, nombres descriptivos en español cuando ya formen
-  parte de la API pública y cambios quirúrgicos.
-- Ejecutar `ruff check .` y `pytest` antes de entregar cambios.
+- Use Python 3.10+ with type hints and Pydantic for external contracts.
+- Keep Ruff and Mypy free of new errors and add tests for every new behavior.
+- Prefer small functions, descriptive English names and surgical changes. Spanish names
+  that are already part of the public API (`registrar_amenaza`, `tipo`, `severidad`…) stay
+  until the planned contract migration.
+- Run `ruff check .` and `pytest` before delivering changes.

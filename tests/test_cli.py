@@ -43,7 +43,7 @@ def test_cli_rejects_non_positive_values(argument: str) -> None:
 def test_cli_json_logs_configures_structured_logging() -> None:
     with (
         patch("hawksift.cli.setup_logging") as setup_logging,
-        pytest.raises(SystemExit, match="Falta GROQ_API_KEY"),
+        pytest.raises(SystemExit, match="GROQ_API_KEY is missing"),
     ):
         cli.main(["--log", "auth.log", "--json-logs"])
 
@@ -137,7 +137,7 @@ def test_cli_db_option_defaults_and_is_passed_to_database_manager(tmp_path) -> N
 
 
 def test_graceful_shutdown_is_not_swallowed_by_llm_fallback() -> None:
-    """Un SIGTERM durante la llamada al LLM no debe tratarse como fallo del LLM."""
+    """A SIGTERM during the LLM call must not be treated as an LLM failure."""
     from hawksift.services.analyzer import SOCAnalyzer
     from hawksift.services.heuristic import HeuristicFallbackAnalyzer
     from hawksift.services.sanitizer import LogSanitizer

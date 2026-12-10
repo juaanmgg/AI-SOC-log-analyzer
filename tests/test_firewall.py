@@ -30,7 +30,7 @@ def test_ufw_block_and_unblock_commands() -> None:
 
 @pytest.mark.parametrize("ip", ["203.0.113.10", "2001:db8::10"])
 def test_ufw_block_prepends_rule_and_unblock_deletes_the_same_rule(ip: str) -> None:
-    """La regla debe ir delante de cualquier ``allow`` previo (p. ej. 22/tcp)."""
+    """The rule must go ahead of any earlier ``allow`` (e.g. 22/tcp)."""
     with patch("hawksift.adapters.firewall.ufw.subprocess.run") as run:
         UfwAdapter().block_ip(ip)
         block_command = run.call_args.args[0]
@@ -39,7 +39,7 @@ def test_ufw_block_prepends_rule_and_unblock_deletes_the_same_rule(ip: str) -> N
 
     assert block_command[:2] == ["ufw", "prepend"]
     assert block_command[2:] == ["deny", "from", ip, "to", "any"]
-    # ``ufw delete <regla>`` identifica la regla por su especificación, no por posición.
+    # ``ufw delete <rule>`` identifies the rule by its specification, not its position.
     assert unblock_command == ["ufw", "delete", *block_command[2:]]
 
 
