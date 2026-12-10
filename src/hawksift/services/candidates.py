@@ -70,7 +70,7 @@ class CandidateSelector:
             if self._in_cooldown(ip, now):
                 LOGGER.debug("IP in cooldown, not resent", extra={"ip": ip})
                 continue
-            if self.database.ip_bloqueada_activa(ip):
+            if self.database.is_actively_blocked(ip):
                 LOGGER.debug("IP with an active block, not resent", extra={"ip": ip})
                 continue
             selected[ip] = list(logs)
