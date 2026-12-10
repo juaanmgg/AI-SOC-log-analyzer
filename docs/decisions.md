@@ -5,6 +5,8 @@ top. To change a decision, add a new entry that supersedes it; do not delete the
 
 | When | Decision | Why |
 | --- | --- | --- |
+| 2026-12-10 | The English prompt is accepted although `qwen3:8b` goes from 1 to 2 false positives (precision 97.9 % → 95.8 %, recall still 100 %, no failures). It is not tuned for the `careless_user` case. | Juan's choice: with 80 IPs one false positive is within the noise, and tuning the prompt to a benchmark scenario goes against the 2026-12-07 decision. |
+| 2026-12-10 | The data contract and the LLM prompt move to English (v0.4): `Low`/`Medium`/`High`/`Critical`, `threats`/`type`/`severity`, `threats` table. `--min-severity` keeps the Spanish values as aliases with a warning until 0.5, and a 0.3 database is migrated in place at startup. | Juan's choice ("with compatibility and measured"): nobody with a database or a script using `Media` breaks, and the new prompt is measured with the benchmark before merging. |
 | 2026-12-09 | The repo is written in English (docs, CHANGELOG, comments, docstrings, CLI and log messages, tests, commits). The Spanish data contract (severities, `tipo`/`severidad`/`amenazas` fields, DB columns, public names) and the LLM prompt are translated later in their own PR, as a breaking change measured with the benchmark. | Juan's choice: an English project reaches more users. Separating the contract keeps the translation PR free of behavior changes. |
 | 2026-12-08 | v0.4: the IPs of a distributed campaign are treated like any other threat (they are blocked only with `--auto-block` and if they reach `--min-severity`). | Juan's choice ("A"): consistent with the rest and measurable in the benchmark. Blocking stays opt-in. |
 | 2026-12-08 | v0.4: the long-window memory lives in RAM with limits (50,000 IPs, 20 samples per IP); if HawkSift restarts, it starts from zero. | Juan's choice ("A"): simple and enough; SQLite would add migrations. Revisit if, in real use, restarts make us lose attacks. |
@@ -25,7 +27,7 @@ top. To change a decision, add a new entry that supersedes it; do not delete the
 | Branch `test/e2e-vm` | `WindowMonitor` analyzes the window also when idle (`tailer.on_idle`). | A burst followed by silence has to be analyzed. |
 | Branch `test/e2e-vm` | `GracefulShutdown` inherits from `BaseException`; `BaseException` is not caught generically. | A SIGTERM during the LLM call must not be treated as an LLM failure. |
 | 0.2.0 (PR #3) | No legacy facades: no `soc_agent.py` and no `hawksift.compat`. | A single entry point (`python -m hawksift.cli`) and less code to maintain. |
-| 0.2.0 (PR #3) | `--min-severity` defaults to `Media` (breaking change documented in the CHANGELOG). | `Baja` threats produced low-value blocks. |
+| 0.2.0 (PR #3) | `--min-severity` defaults to `Media` (`Medium` since 0.4; breaking change documented in the CHANGELOG). | `Baja` (`Low`) threats produced low-value blocks. |
 | 0.2.0 (PR #3) | The whitelist (IPs and CIDR) is applied **before** sending anything to the LLM. | Privacy and cost: what is exempt does not leave the machine. |
 | Batch 1 (PR #2) | `CandidateSelector` does not resend to the LLM IPs with an active block or in cooldown. | Avoids repeated calls and duplicate blocks. |
 | Batch 1 (PR #2) | UFW inserts rules with prepend. With IPv6 the rule ends up as the first v6 rule, not as `[1]`, and that is correct. | So the block takes precedence over earlier `allow` rules. |

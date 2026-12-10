@@ -12,13 +12,15 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 
 LOGGER = logging.getLogger(__name__)
 
+UNKNOWN_COUNTRY = "Unknown"
+
 
 class GeoIPProvider(ABC):
     """Interface to resolve the country of an IP address."""
 
     @abstractmethod
     def get_country(self, ip: str) -> str:
-        """Returns the country, or ``Desconocido`` (unknown) if it cannot be resolved."""
+        """Returns the country, or ``UNKNOWN_COUNTRY`` if it cannot be resolved."""
 
 
 class HTTPXGeoIPAdapter(GeoIPProvider):
@@ -54,14 +56,14 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
         if not isinstance(payload, dict):
             raise ValueError("The GeoIP response is not a JSON object")
         country = payload.get("country")
-        return country if isinstance(country, str) and country else "Desconocido"
+        return country if isinstance(country, str) and country else UNKNOWN_COUNTRY
 
     def get_country(self, ip: str) -> str:
         try:
             normalized_ip = str(ipaddress.ip_address(ip))
         except ValueError:
             LOGGER.warning("Invalid IP for GeoIP: %s", ip)
-            return "Desconocido"
+            return UNKNOWN_COUNTRY
 
         now = time.monotonic()
         with self._cache_lock:
@@ -73,7 +75,7 @@ class HTTPXGeoIPAdapter(GeoIPProvider):
             country = self._fetch_country(normalized_ip)
         except (httpx.HTTPError, ValueError):
             LOGGER.warning("Could not resolve GeoIP for %s after retrying", normalized_ip)
-            country = "Desconocido"
+            country = UNKNOWN_COUNTRY
 
         with self._cache_lock:
             self._cache[normalized_ip] = (time.monotonic(), country)

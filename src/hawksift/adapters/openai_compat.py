@@ -23,32 +23,31 @@ from hawksift.domain.models import SeverityEnum, ThreatReport
 
 LOGGER = logging.getLogger(__name__)
 
-# Small models follow the schema better if we also describe it to them. Like the system
-# prompt, it stays in Spanish until the planned contract migration.
-SCHEMA_HINT = """Responde solo con JSON de esta forma:
-{"amenazas": [{"ip": "<IP de la evidencia>", "tipo": "<tipo de ataque>",
-"severidad": "Baja|Media|Alta|Crítica"}]}
-Incluye únicamente IPs con actividad maliciosa; si no hay ninguna, devuelve
-{"amenazas": []}."""
+# Small models follow the schema better if we also describe it to them.
+SCHEMA_HINT = """Answer only with JSON of this shape:
+{"threats": [{"ip": "<IP from the evidence>", "type": "<attack type>",
+"severity": "Low|Medium|High|Critical"}]}
+Include only IPs with malicious activity; if there are none, return
+{"threats": []}."""
 
 THREAT_REPORT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "amenazas": {
+        "threats": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
                     "ip": {"type": "string"},
-                    "tipo": {"type": "string"},
-                    "severidad": {"type": "string", "enum": [s.value for s in SeverityEnum]},
+                    "type": {"type": "string"},
+                    "severity": {"type": "string", "enum": [s.value for s in SeverityEnum]},
                 },
-                "required": ["ip", "tipo", "severidad"],
+                "required": ["ip", "type", "severity"],
                 "additionalProperties": False,
             },
         }
     },
-    "required": ["amenazas"],
+    "required": ["threats"],
     "additionalProperties": False,
 }
 

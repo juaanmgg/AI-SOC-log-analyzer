@@ -47,9 +47,9 @@ class RollbackWorker:
             self._stop_event.wait(self.interval)
 
     def _process_expired(self) -> None:
-        for ip in self.database.obtener_ips_expiradas():
+        for ip in self.database.get_expired_ips():
             if self.firewall.unblock_ip(ip):
-                self.database.marcar_desbloqueada(ip)
+                self.database.mark_unblocked(ip)
                 LOGGER.info("IP unblocked after expiring", extra={"ip": ip})
             else:
                 LOGGER.error("Could not unblock expired IP", extra={"ip": ip})

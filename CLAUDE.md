@@ -14,11 +14,10 @@ Engineering rules (layers, security, style), shared with other assistants:
 ## Language
 
 - Everything in the repo is written in English: code, comments, docstrings, CLI and log
-  messages, tests, docs, CHANGELOG, commits and PRs.
-- Exception until the planned contract migration: the Spanish data contract (severities
-  `Baja`/`Media`/`Alta`/`Crítica`, fields `tipo`/`severidad`/`amenazas`/`pais`, DB
-  columns, public names such as `registrar_amenaza`) and the LLM system prompt. Do not
-  rename them as a side effect: that is a breaking change with its own PR.
+  messages, tests, docs, CHANGELOG, commits, PRs, the data contract and the LLM prompt.
+- The only Spanish left on purpose: the 0.3 severity aliases (`Baja`/`Media`/`Alta`/
+  `Crítica`, removed in 0.5) and the legacy database migration in
+  `adapters/database.py`.
 - Talk to Juan in Spanish.
 
 ## Non-negotiable principles
@@ -102,7 +101,7 @@ A task is done when:
 
 ## Known risks
 
-- A signal between `block_ip` and `registrar_amenaza` can leave a UFW rule with no row in
+- A signal between `block_ip` and `record_threat` can leave a UFW rule with no row in
   the DB. Low priority; possible reconciliation at startup. Do not fix it in passing: flag
   it.
 

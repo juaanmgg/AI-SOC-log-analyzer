@@ -22,7 +22,5 @@
 
 - Use Python 3.10+ with type hints and Pydantic for external contracts.
 - Keep Ruff and Mypy free of new errors and add tests for every new behavior.
-- Prefer small functions, descriptive English names and surgical changes. Spanish names
-  that are already part of the public API (`registrar_amenaza`, `tipo`, `severidad`…) stay
-  until the planned contract migration.
+- Prefer small functions, descriptive English names and surgical changes.
 - Run `ruff check .` and `pytest` before delivering changes.

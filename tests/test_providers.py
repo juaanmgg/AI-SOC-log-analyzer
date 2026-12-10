@@ -25,7 +25,7 @@ from hawksift.providers import (
     parse_llm_spec,
 )
 
-REPORT = {"amenazas": [{"ip": "203.0.113.9", "tipo": "Fuerza Bruta SSH", "severidad": "Alta"}]}
+REPORT = {"threats": [{"ip": "203.0.113.9", "type": "SSH Brute Force", "severity": "High"}]}
 
 
 def _completion(content: str) -> dict[str, object]:
@@ -51,7 +51,7 @@ def test_detector_sends_schema_and_parses_the_report() -> None:
 
     report = _detector(handler).analyze("<untrusted_evidence>x</untrusted_evidence>")
 
-    assert report.amenazas[0].severidad is SeverityEnum.ALTA
+    assert report.threats[0].severity is SeverityEnum.HIGH
     request = requests[0]
     assert str(request.url) == "http://localhost:11434/v1/chat/completions"
     assert "authorization" not in request.headers
@@ -73,12 +73,12 @@ def test_detector_sends_bearer_key_and_accepts_code_fences() -> None:
     report = _detector(handler, api_key="secreta").analyze("e")
 
     assert seen == ["Bearer secreta"]
-    assert len(report.amenazas) == 1
+    assert len(report.threats) == 1
 
 
 @pytest.mark.parametrize(
     "payload",
-    [_completion("not json"), _completion('{"amenazas": [{"ip": "x"}]}'), {"choices": []}],
+    [_completion("not json"), _completion('{"threats": [{"ip": "x"}]}'), {"choices": []}],
 )
 def test_detector_rejects_invalid_answers(payload: dict[str, object]) -> None:
     detector = _detector(lambda _: httpx.Response(200, json=payload))
@@ -88,14 +88,14 @@ def test_detector_rejects_invalid_answers(payload: dict[str, object]) -> None:
 
 
 def test_detector_retries_transient_errors_only() -> None:
-    answers = iter([httpx.Response(503), httpx.Response(200, json=_completion('{"amenazas":[]}'))])
+    answers = iter([httpx.Response(503), httpx.Response(200, json=_completion('{"threats":[]}'))])
     calls: list[int] = []
 
     def handler(_: httpx.Request) -> httpx.Response:
         calls.append(1)
         return next(answers)
 
-    assert _detector(handler).analyze("e") == ThreatReport(amenazas=[])
+    assert _detector(handler).analyze("e") == ThreatReport(threats=[])
     assert len(calls) == 2
 
     calls.clear()
@@ -256,7 +256,7 @@ def test_watch_default_is_still_groq() -> None:
 
 def test_evaluate_compares_several_analyzers(capsys: pytest.CaptureFixture[str]) -> None:
     fake = MagicMock()
-    fake.analyze.return_value = ThreatReport(amenazas=[])
+    fake.analyze.return_value = ThreatReport(threats=[])
     with patch("hawksift.providers.OpenAICompatibleDetector", return_value=fake):
         code = cli.main(["evaluate", "--hours", "1", "--llm", "heuristic", "--llm", "ollama:m"])
 
@@ -269,7 +269,7 @@ def test_evaluate_compares_several_analyzers(capsys: pytest.CaptureFixture[str])
 
 def test_evaluate_json_lists_every_analyzer(capsys: pytest.CaptureFixture[str]) -> None:
     fake = MagicMock()
-    fake.analyze.return_value = ThreatReport(amenazas=[])
+    fake.analyze.return_value = ThreatReport(threats=[])
     with patch("hawksift.providers.OpenAICompatibleDetector", return_value=fake):
         cli.main(["evaluate", "--hours", "1", "--json", "--llm", "heuristic", "--llm", "ollama:m"])
 

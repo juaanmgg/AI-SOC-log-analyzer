@@ -6,23 +6,50 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.networks import IPvAnyAddress
 
+# Spanish values used up to 0.3.0. ``SeverityEnum.parse`` still accepts them so existing
+# scripts (``--min-severity Media``) and databases keep working; remove them in 0.5.
+LEGACY_SEVERITY_ALIASES = {
+    "Baja": "Low",
+    "Media": "Medium",
+    "Alta": "High",
+    "Crítica": "Critical",
+}
+
 
 class SeverityEnum(str, Enum):
-    """Normalized severity of a threat (values stay in Spanish: they are the data contract)."""
+    """Normalized severity of a threat."""
 
-    BAJA = "Baja"
-    MEDIA = "Media"
-    ALTA = "Alta"
-    CRITICA = "Crítica"
+    LOW = "Low"
+    MEDIUM = "Medium"
+    HIGH = "High"
+    CRITICAL = "Critical"
 
     @property
     def rank(self) -> int:
-        """Position in the order of seriousness (Baja=0 … Crítica=3).
+        """Position in the order of seriousness (Low=0 … Critical=3).
 
         Use this property to compare: since it inherits from ``str``, ``<`` compares the
-        text alphabetically ("Alta" < "Baja").
+        text alphabetically ("Critical" < "High").
         """
         return list(type(self)).index(self)
+
+    @classmethod
+    def parse(cls, value: str) -> "SeverityEnum":
+        """Reads a severity, case-insensitively, accepting the legacy Spanish values."""
+        text = value.strip()
+        text = next(
+            (new for old, new in LEGACY_SEVERITY_ALIASES.items() if old.lower() == text.lower()),
+            text,
+        )
+        for severity in cls:
+            if severity.value.lower() == text.lower():
+                return severity
+        raise ValueError(f"unknown severity: {value!r}")
+
+    @staticmethod
+    def is_legacy(value: str) -> bool:
+        """Tells whether ``value`` is one of the Spanish values used up to 0.3.0."""
+        return value.strip().lower() in {old.lower() for old in LEGACY_SEVERITY_ALIASES}
 
 
 class ThreatItem(BaseModel):
@@ -31,8 +58,8 @@ class ThreatItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ip: IPvAnyAddress
-    tipo: str = Field(min_length=1)
-    severidad: SeverityEnum
+    type: str = Field(min_length=1)
+    severity: SeverityEnum
 
 
 class ThreatReport(BaseModel):
@@ -40,7 +67,7 @@ class ThreatReport(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    amenazas: list[ThreatItem]
+    threats: list[ThreatItem]
 
 
 class DatabaseRecord(BaseModel):
@@ -50,8 +77,8 @@ class DatabaseRecord(BaseModel):
 
     id: int | None = None
     ip: IPvAnyAddress
-    pais: str = Field(min_length=1)
-    tipo: str = Field(min_length=1)
-    severidad: SeverityEnum
-    expira_en: datetime
-    activo: bool
+    country: str = Field(min_length=1)
+    type: str = Field(min_length=1)
+    severity: SeverityEnum
+    expires_at: datetime
+    active: bool

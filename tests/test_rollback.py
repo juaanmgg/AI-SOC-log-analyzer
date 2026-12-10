@@ -11,20 +11,20 @@ from hawksift.services.rollback import RollbackWorker
 
 def test_rollback_processes_success_and_logs_failed_unblock() -> None:
     database = MagicMock()
-    database.obtener_ips_expiradas.return_value = ["203.0.113.1", "203.0.113.2"]
+    database.get_expired_ips.return_value = ["203.0.113.1", "203.0.113.2"]
     firewall = MagicMock()
     firewall.unblock_ip.side_effect = [True, False]
     worker = RollbackWorker(database, firewall)
 
     worker._process_expired()
 
-    database.marcar_desbloqueada.assert_called_once_with("203.0.113.1")
+    database.mark_unblocked.assert_called_once_with("203.0.113.1")
     assert firewall.unblock_ip.call_count == 2
 
 
 def test_rollback_worker_starts_and_stops_daemon() -> None:
     database = MagicMock()
-    database.obtener_ips_expiradas.return_value = []
+    database.get_expired_ips.return_value = []
     worker = RollbackWorker(database, MagicMock(), interval=0.01)
 
     worker.start()
@@ -33,7 +33,7 @@ def test_rollback_worker_starts_and_stops_daemon() -> None:
     worker.stop()
     worker.stop()
 
-    assert database.obtener_ips_expiradas.call_count >= 1
+    assert database.get_expired_ips.call_count >= 1
 
 
 def test_rollback_rejects_non_positive_interval() -> None:
@@ -44,11 +44,11 @@ def test_rollback_rejects_non_positive_interval() -> None:
 def test_rollback_thread_survives_database_error(caplog: pytest.LogCaptureFixture) -> None:
     unblocked = Event()
     database = MagicMock()
-    database.obtener_ips_expiradas.side_effect = [
+    database.get_expired_ips.side_effect = [
         sqlite3.OperationalError("database is locked"),
         ["203.0.113.1"],
     ]
-    database.marcar_desbloqueada.side_effect = lambda _ip: unblocked.set()
+    database.mark_unblocked.side_effect = lambda _ip: unblocked.set()
     # After the second pass the double runs out (StopIteration): it must survive that too.
     worker = RollbackWorker(database, MagicMock(), interval=0.01)
 
@@ -58,5 +58,5 @@ def test_rollback_thread_survives_database_error(caplog: pytest.LogCaptureFixtur
         worker.stop()
 
     assert retried
-    database.marcar_desbloqueada.assert_called_once_with("203.0.113.1")
+    database.mark_unblocked.assert_called_once_with("203.0.113.1")
     assert caplog.records[0].exc_info is not None

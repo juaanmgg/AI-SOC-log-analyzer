@@ -12,32 +12,26 @@
   "detector_calls": 0,
   "detector_failures": 0,
   "scenarios": {
-    "ataque_distribuido": {
-      "scenario": "ataque_distribuido",
-      "malicious": true,
-      "total": 40,
-      "flagged": 40
-    },
-    "enlace_roto": {
-      "scenario": "enlace_roto",
+    "broken_link": {
+      "scenario": "broken_link",
       "malicious": false,
       "total": 1,
       "flagged": 1
     },
-    "escaneo_web": {
-      "scenario": "escaneo_web",
-      "malicious": true,
+    "careless_user": {
+      "scenario": "careless_user",
+      "malicious": false,
       "total": 2,
       "flagged": 2
     },
-    "fuerza_bruta_lenta": {
-      "scenario": "fuerza_bruta_lenta",
+    "distributed_attack": {
+      "scenario": "distributed_attack",
       "malicious": true,
-      "total": 2,
-      "flagged": 2
+      "total": 40,
+      "flagged": 40
     },
-    "fuerza_bruta_rapida": {
-      "scenario": "fuerza_bruta_rapida",
+    "fast_brute_force": {
+      "scenario": "fast_brute_force",
       "malicious": true,
       "total": 2,
       "flagged": 2
@@ -54,9 +48,15 @@
       "total": 25,
       "flagged": 0
     },
-    "usuario_despistado": {
-      "scenario": "usuario_despistado",
-      "malicious": false,
+    "slow_brute_force": {
+      "scenario": "slow_brute_force",
+      "malicious": true,
+      "total": 2,
+      "flagged": 2
+    },
+    "web_scan": {
+      "scenario": "web_scan",
+      "malicious": true,
       "total": 2,
       "flagged": 2
     }

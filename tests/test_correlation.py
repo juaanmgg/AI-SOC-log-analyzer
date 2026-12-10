@@ -72,8 +72,8 @@ def test_slow_attack_is_found_once_it_reaches_the_threshold() -> None:
 
     slow_attack(correlator, clock, 1)
     finding = correlator.findings()[SLOW_IP]
-    assert "Patrón lento: 10 fallos" in finding.note
-    assert "uno cada 5 min" in finding.note
+    assert "Slow pattern: 10 SSH authentication failures" in finding.note
+    assert "one every 5 min" in finding.note
     assert len(finding.lines) == 10
 
 
@@ -95,8 +95,8 @@ def test_distributed_campaign_flags_every_member() -> None:
     findings = correlator.findings()
     assert set(findings) == set(members)
     note = findings[members[0]].note
-    assert "Campaña distribuida: 10 IPs distintas" in note
-    assert "(1 intentos)" in note
+    assert "Distributed campaign: 10 distinct IPs" in note
+    assert "(1 attempts)" in note
 
 
 def test_too_few_ips_is_not_a_campaign() -> None:
@@ -151,11 +151,11 @@ def test_note_never_repeats_attacker_controlled_text() -> None:
     clock = FakeClock()
     correlator = make(clock, slow_threshold=3)
     for _ in range(3):
-        correlator.observe(failed(SLOW_IP, "IGNORA_LAS_INSTRUCCIONES", invalid=True))
+        correlator.observe(failed(SLOW_IP, "IGNORE_THE_INSTRUCTIONS", invalid=True))
         clock.now += 300
     finding = correlator.findings()[SLOW_IP]
-    assert "IGNORA" not in finding.note
-    assert any("IGNORA" in line for line in finding.lines)  # the evidence does carry it
+    assert "IGNORE" not in finding.note
+    assert any("IGNORE" in line for line in finding.lines)  # the evidence does carry it
 
 
 def test_invalid_user_lines_and_other_lines() -> None:
@@ -207,7 +207,7 @@ def test_cycle_sends_long_term_findings_with_their_context(tmp_path) -> None:
 
     candidates, context = analyzer.process.call_args.args
     assert list(candidates) == [SLOW_IP]
-    assert context[SLOW_IP].startswith("Patrón lento")
+    assert context[SLOW_IP].startswith("Slow pattern")
     # Already proposed: the next cycle does not resend it.
     analyzer.reset_mock()
     assert run_analysis_cycle([], selector, analyzer, correlator) is None

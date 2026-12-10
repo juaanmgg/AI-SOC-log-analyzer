@@ -7,9 +7,6 @@ context note made only of counts (nothing the attacker controls, such as the use
 
 Everything is kept in memory with size limits: if HawkSift restarts, the counts start
 from zero (v0.4 decision, see ``docs/decisions.md``).
-
-The notes are part of what the LLM reads, so like the system prompt they stay in Spanish
-until the planned contract migration.
 """
 
 import logging
@@ -64,7 +61,7 @@ def _parse_failure(line: str) -> str | None:
 
 
 def _hours(seconds: float) -> str:
-    return f"{seconds / 3600:.1f}".replace(".", ",")
+    return f"{seconds / 3600:.1f}"
 
 
 class LongTermCorrelator:
@@ -182,15 +179,15 @@ class LongTermCorrelator:
                 span = state.failures[-1] - state.failures[0]
                 every = span / max(count - 1, 1) / 60
                 notes.append(
-                    f"Patrón lento: {count} fallos de autenticación SSH de esta IP en "
-                    f"{_hours(span)} h (uno cada {every:.0f} min de media)."
+                    f"Slow pattern: {count} SSH authentication failures from this IP in "
+                    f"{_hours(span)} h (one every {every:.0f} min on average)."
                 )
             if ip in campaign_ips and now - state.failures[0] >= self.grace_seconds:
                 size = max(campaign[user] for user in campaign.keys() & state.users.keys())
                 notes.append(
-                    f"Campaña distribuida: {size} IPs distintas fallan contra los mismos "
-                    f"usuarios SSH en las últimas {window} h; esta IP es una de ellas "
-                    f"({count} intentos)."
+                    f"Distributed campaign: {size} distinct IPs are failing against the same "
+                    f"SSH users in the last {window} h; this IP is one of them "
+                    f"({count} attempts)."
                 )
             if notes:
                 found[ip] = LongTermFinding(list(state.samples), " ".join(notes))

@@ -3,9 +3,6 @@
 The same seed produces exactly the same files, so the dataset works as a regression test
 in CI. It only uses documentation ranges (RFC 5737 and RFC 3849): nothing generated
 points at a real machine.
-
-Scenario names and ``tipo`` values are part of the label format (``labels.jsonl``,
-``bench/baseline.json``) and stay in Spanish until the planned contract migration.
 """
 
 from __future__ import annotations
@@ -22,7 +19,7 @@ from typing import Literal
 
 Source = Literal["auth", "access"]
 
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 DEFAULT_START = datetime(2026, 1, 5, 0, 0, tzinfo=timezone.utc)
 HOSTNAME = "srv01"
 
@@ -49,9 +46,9 @@ SITE_PAGES = (
     "/",
     "/index.html",
     "/blog/",
-    "/blog/primer-post",
-    "/blog/segundo-post",
-    "/contacto",
+    "/blog/first-post",
+    "/blog/second-post",
+    "/contact",
     "/assets/app.css",
     "/assets/app.js",
     "/img/logo.png",
@@ -103,7 +100,7 @@ class Label:
     ip: str
     scenario: str
     malicious: bool
-    tipo: str | None = None
+    type: str | None = None
 
 
 @dataclass
@@ -229,7 +226,7 @@ def scenario_normal_ssh(ctx: _Context, emit: Emit) -> list[Label]:
     return labels
 
 
-def scenario_usuario_despistado(ctx: _Context, emit: Emit) -> list[Label]:
+def scenario_careless_user(ctx: _Context, emit: Emit) -> list[Label]:
     """Legitimate users who fail 3-5 times in a row before getting it right.
 
     It is the classic false-positive trap: by volume it looks like brute force, but it is
@@ -243,7 +240,7 @@ def scenario_usuario_despistado(ctx: _Context, emit: Emit) -> list[Label]:
             emit(when, "auth", ssh_failed(ctx.rng, when, ip, user, known=True))
             when += timedelta(seconds=ctx.rng.randint(3, 12))
         emit(when, "auth", ssh_accepted(ctx.rng, when, ip, user, "password"))
-        labels.append(Label(ip, "usuario_despistado", malicious=False))
+        labels.append(Label(ip, "careless_user", malicious=False))
     return labels
 
 
@@ -269,7 +266,7 @@ def scenario_normal_web(ctx: _Context, emit: Emit) -> list[Label]:
     return labels
 
 
-def scenario_enlace_roto(ctx: _Context, emit: Emit) -> list[Label]:
+def scenario_broken_link(ctx: _Context, emit: Emit) -> list[Label]:
     """A legitimate visitor who hits broken links several times within a minute."""
     ip = ctx.pool.take()
     agent = ctx.rng.choice(BROWSER_AGENTS)
@@ -279,10 +276,10 @@ def scenario_enlace_roto(ctx: _Context, emit: Emit) -> list[Label]:
         emit(when, "access", access_line(ctx.rng, when, ip, path, 404, agent))
         when += timedelta(seconds=ctx.rng.randint(3, 10))
     emit(when, "access", access_line(ctx.rng, when, ip, "/blog/", 200, agent))
-    return [Label(ip, "enlace_roto", malicious=False)]
+    return [Label(ip, "broken_link", malicious=False)]
 
 
-def scenario_fuerza_bruta_rapida(ctx: _Context, emit: Emit) -> list[Label]:
+def scenario_fast_brute_force(ctx: _Context, emit: Emit) -> list[Label]:
     """Dozens of SSH attempts within a couple of minutes from a single IP."""
     labels = []
     for _ in range(2):
@@ -294,11 +291,11 @@ def scenario_fuerza_bruta_rapida(ctx: _Context, emit: Emit) -> list[Label]:
                 emit(when, "auth", ssh_invalid_user(ctx.rng, when, ip, user))
             emit(when, "auth", ssh_failed(ctx.rng, when, ip, user, known=user == "root"))
             when += timedelta(seconds=ctx.rng.randint(1, 4))
-        labels.append(Label(ip, "fuerza_bruta_rapida", malicious=True, tipo="Fuerza Bruta SSH"))
+        labels.append(Label(ip, "fast_brute_force", malicious=True, type="SSH Brute Force"))
     return labels
 
 
-def scenario_fuerza_bruta_lenta(ctx: _Context, emit: Emit) -> list[Label]:
+def scenario_slow_brute_force(ctx: _Context, emit: Emit) -> list[Label]:
     """One attempt every 2-10 minutes for the whole capture: invisible to the window."""
     labels = []
     for _ in range(2):
@@ -308,11 +305,11 @@ def scenario_fuerza_bruta_lenta(ctx: _Context, emit: Emit) -> list[Label]:
             user = ctx.rng.choice(ATTACK_USERS)
             emit(when, "auth", ssh_failed(ctx.rng, when, ip, user, known=user == "root"))
             when += timedelta(seconds=ctx.rng.randint(120, 600))
-        labels.append(Label(ip, "fuerza_bruta_lenta", malicious=True, tipo="Fuerza Bruta SSH"))
+        labels.append(Label(ip, "slow_brute_force", malicious=True, type="SSH Brute Force"))
     return labels
 
 
-def scenario_ataque_distribuido(ctx: _Context, emit: Emit) -> list[Label]:
+def scenario_distributed_attack(ctx: _Context, emit: Emit) -> list[Label]:
     """Many IPs with 1-2 attempts each against the same list of users."""
     labels = []
     targets = ctx.rng.sample(ATTACK_USERS, 4)
@@ -322,11 +319,11 @@ def scenario_ataque_distribuido(ctx: _Context, emit: Emit) -> list[Label]:
             when = ctx.instant(0.0, 0.99)
             user = ctx.rng.choice(targets)
             emit(when, "auth", ssh_failed(ctx.rng, when, ip, user, known=user == "root"))
-        labels.append(Label(ip, "ataque_distribuido", malicious=True, tipo="Fuerza Bruta SSH"))
+        labels.append(Label(ip, "distributed_attack", malicious=True, type="SSH Brute Force"))
     return labels
 
 
-def scenario_escaneo_web(ctx: _Context, emit: Emit) -> list[Label]:
+def scenario_web_scan(ctx: _Context, emit: Emit) -> list[Label]:
     """Bursts of requests to sensitive paths with a scanner user agent."""
     labels = []
     for _ in range(2):
@@ -338,19 +335,19 @@ def scenario_escaneo_web(ctx: _Context, emit: Emit) -> list[Label]:
             status = 403 if path in ("/server-status", "/.git/config") else 404
             emit(when, "access", access_line(ctx.rng, when, ip, path, status, agent))
             when += timedelta(milliseconds=ctx.rng.randint(200, 2500))
-        labels.append(Label(ip, "escaneo_web", malicious=True, tipo="Web Scanner / Probing"))
+        labels.append(Label(ip, "web_scan", malicious=True, type="Web Scanner / Probing"))
     return labels
 
 
 SCENARIOS: dict[str, Callable[[_Context, Emit], list[Label]]] = {
     "normal_ssh": scenario_normal_ssh,
-    "usuario_despistado": scenario_usuario_despistado,
+    "careless_user": scenario_careless_user,
     "normal_web": scenario_normal_web,
-    "enlace_roto": scenario_enlace_roto,
-    "fuerza_bruta_rapida": scenario_fuerza_bruta_rapida,
-    "fuerza_bruta_lenta": scenario_fuerza_bruta_lenta,
-    "ataque_distribuido": scenario_ataque_distribuido,
-    "escaneo_web": scenario_escaneo_web,
+    "broken_link": scenario_broken_link,
+    "fast_brute_force": scenario_fast_brute_force,
+    "slow_brute_force": scenario_slow_brute_force,
+    "distributed_attack": scenario_distributed_attack,
+    "web_scan": scenario_web_scan,
 }
 
 

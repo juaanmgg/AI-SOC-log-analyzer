@@ -25,11 +25,7 @@ class LogSanitizer:
         return sanitized[: self.max_length]
 
     def aggregate_logs(self, logs: list[str]) -> list[str]:
-        """Groups identical lines or lines with the same variable pattern.
-
-        The ``[Repetido Nx]`` prefix is part of the evidence sent to the LLM and stays in
-        Spanish until the prompt is migrated.
-        """
+        """Groups identical lines or lines with the same variable pattern."""
         grouped: dict[str, tuple[str, int]] = {}
         order: list[str] = []
         for raw_line in logs:
@@ -44,7 +40,7 @@ class LogSanitizer:
         result: list[str] = []
         for key in order:
             representative, count = grouped[key]
-            result.append(f"[Repetido {count}x] {representative}" if count > 1 else representative)
+            result.append(f"[Repeated {count}x] {representative}" if count > 1 else representative)
         return result
 
     def wrap_untrusted_content(

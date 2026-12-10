@@ -119,16 +119,16 @@ class Database:
             return []
         with sqlite3.connect(self.path) as conn:
             return conn.execute(
-                "SELECT activo, expira_en FROM amenazas WHERE ip = ?", (ip,)
+                "SELECT active, expires_at FROM threats WHERE ip = ?", (ip,)
             ).fetchall()
 
     def active(self, ip: str) -> bool:
-        return any(activo == 1 for activo, _ in self.rows(ip))
+        return any(active == 1 for active, _ in self.rows(ip))
 
     def expire(self, ip: str) -> None:
         with sqlite3.connect(self.path) as conn:
             conn.execute(
-                "UPDATE amenazas SET expira_en = ? WHERE ip = ? AND activo = 1",
+                "UPDATE threats SET expires_at = ? WHERE ip = ? AND active = 1",
                 ("2000-01-01T00:00:00+00:00", ip),
             )
 
@@ -242,7 +242,7 @@ def main() -> int:
             interval=2.0,
         )
         record(
-            "e. rollback: the rule disappears and activo=0",
+            "e. rollback: the rule disappears and active=0",
             was_blocked and rolled_back,
             f"rule: {rule_position('203.0.113.50')}, DB: {database.rows('203.0.113.50')}",
         )
