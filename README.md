@@ -194,7 +194,7 @@ You don't need a powerful machine. Tiers by hardware, with the
 | --- | --- | --- | --- | --- | --- |
 | No LLM | `heuristic` | None | 93.9 % | 100 % | 3 |
 | Minimum | `ollama:phi4-mini` | ~3 GB, works without a GPU | 95.8 % | 100 % | 2 |
-| Recommended | `ollama:qwen3:8b` | ~6 GB, better with a GPU | 97.9 % | 100 % | 1 |
+| Recommended | `ollama:qwen3:8b` | ~6 GB, better with a GPU | 95.8 % | 100 % | 2 |
 
 With `phi4-mini` on CPU (i7-13700H, no GPU) each answer takes about 7 s; on a VPS with
 2 vCPUs it will be quite a bit slower, but the analysis does not block monitoring.
@@ -321,7 +321,8 @@ With a local LLM on the same dataset:
 | `lmstudio:qwen3-4b-instruct-2507-mlx` (0.3, MacBook Air 8 GB) | 100 % | 8.7 % | 16.0 % | 0 | 11 | 0 |
 | `heuristic` (0.4) | 93.9 % | 100 % | 96.8 % | 3 | 0 | 0 |
 | `ollama:qwen3:4b-instruct` (0.4, RTX 4070) | 95.5 % | 91.3 % | 93.3 % | 2 | 31 | 6 |
-| `ollama:qwen3:8b` (0.4, RTX 4070) | 97.9 % | 100 % | 98.9 % | 1 | 31 | 0 |
+| `ollama:qwen3:8b` (0.4, RTX 4070, Spanish prompt) | 97.9 % | 100 % | 98.9 % | 1 | 31 | 0 |
+| `ollama:qwen3:8b` (0.4, RTX 4070, English prompt) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 0 |
 | `ollama:phi4-mini` (0.4, RTX 4070) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 0 |
 | `ollama:phi4-mini` (0.4, CPU only) | 95.8 % | 100 % | 97.9 % | 2 | 31 | 0 |
 | `ollama:qwen3.5:4b` (0.4, RTX 4070) | 95.8 % | 100 % | 97.9 % | 2 | 30 | 1 |
@@ -329,6 +330,11 @@ With a local LLM on the same dataset:
 | `ollama:llama3.2:3b` (0.4, RTX 4070) | 100 % | 91.3 % | 95.5 % | 0 | 32 | 0 |
 | `ollama:gemma3:1b` (0.4, RTX 4070) | 94.6 % | 76.1 % | 84.3 % | 2 | 31 | 0 |
 | `ollama:qwen2.5:3b` (0.4, RTX 4070) | 100 % | 13.0 % | 23.1 % | 0 | 34 | 0 |
+
+Every row except the last `qwen3:8b` one was measured with the Spanish system prompt
+used before the data contract moved to English. With the English prompt, `qwen3:8b` keeps
+100 % recall and no failures, and flags one more legitimate IP (both users who get their
+password wrong).
 
 In 0.3 the LLM removed the false positives but did not see the slow or distributed
 attacks, because they never reached it. In 0.4 they do, with a context note that lets it
